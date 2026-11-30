@@ -24,7 +24,7 @@
 4. `changed`일 때만 `index.html`을 커밋·푸시 (메시지 예: `data: 2026-11-25 14:00 갱신`). `data/`는 커밋하지 않는다.
 
 ## 자동 실행
-평일 08~19시(KST) 5분마다 `change_check.sql`을 먼저 실행해, 결과가 `data/.marker`에 저장된 직전 값과 다를 때만 위 절차를 실행한다(5분 주기는 세션 cron, 매시 03분 예약 작업이 그 cron이 살아 있는지 확인·재생성). CMS-MCP 커넥터로 조회하므로 GitHub Actions에는 CMS 접속 정보가 필요 없다.
+평일 08~19시(KST) 매시 03분 Claude 예약 작업이 `change_check.sql`을 먼저 실행해, 결과가 `data/.marker`에 저장된 직전 값과 다를 때만 위 절차를 실행한다.
 
 ## 수정 기능 (Apps Script)
 - `apps_script/Code.gs`를 Google 스프레드시트의 Apps Script에 붙여 웹 앱으로 배포한 주소를 `config.json`의 `api_url`에 넣는다.
