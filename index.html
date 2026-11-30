@@ -554,6 +554,7 @@ function nextRun() {
 }
 function applyCms(c) {
   if (!c || !c.data) return false;
+  if (c.updated && D.meta.updated && c.updated < D.meta.updated) return false;
   let n = 0;
   CMS_KEYS.forEach((k) => { if (Array.isArray(c.data[k])) { D[k] = aliasData(c.data[k]); n++; } });
   if (!n) return false;
@@ -597,7 +598,7 @@ $('reload').addEventListener('click', async () => {
   const r = await loadEdits(true);
   b.disabled = false; b.textContent = '새로고침';
   const live = r && r.ok;
-  toast(live ? 'CMS에서 방금 조회했습니다 · 기준 ' + D.meta.updated : '불러오기 완료 · CMS 기준 ' + D.meta.updated + ' · 다음 자동 갱신 ' + nextRun());
+  toast(live ? 'CMS에서 방금 조회했습니다 · 기준 ' + D.meta.updated : (r && r.error ? '실시간 조회 실패(' + r.error + ') · ' : '불러오기 완료 · ') + 'CMS 기준 ' + D.meta.updated + ' · 다음 자동 갱신 ' + nextRun());
 });
 
 /* 수리 견적서 */
