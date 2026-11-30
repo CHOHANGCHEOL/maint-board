@@ -288,6 +288,18 @@ tbody tr:hover td { background: #FAFAF8; }
   .est-acts { width: 100%; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .est-acts .btn { width: 100%; padding: 10px 6px; }
 }
+.est-x { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); z-index: 75; font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: #E5484D; border: 0; border-radius: 999px; padding: 9px 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.25); transition: transform .12s var(--ease), box-shadow .2s var(--ease); }
+.est-x:hover { box-shadow: 0 6px 16px rgba(0,0,0,.32); }
+.est-x:active { transform: scale(.95); }
+@media print { .est-x { display: none !important; } }
+body.printing .est-x { display: none !important; }
+.est-wrap { padding-bottom: 0 !important; }
+.est-wrap > .est-tools { bottom: 0; margin-bottom: 0; border-radius: 10px 10px 0 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 700px) {
+  .est-acts #estPrint { grid-column: 1 / -1; }
+  .est-x { padding: 0; width: 40px; height: 40px; font-size: 0; display: grid; place-items: center; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .est-x::before { content: "✕"; font-size: 18px; }
+}
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -383,12 +395,13 @@ tbody tr { animation: mbFade .3s ease both; }
 <div class="overlay" id="mx" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mxT"><h3 id="mxT"></h3><p id="mxB"></p><div class="acts"><button class="btn" id="mxNo">취소</button><button class="btn danger" id="mxYes">삭제</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 <div class="est-wrap" id="est" hidden role="dialog" aria-modal="true" aria-label="수리 견적서">
+  <button class="est-x" id="estClose" type="button" aria-label="견적서 닫기">✕ 닫기</button>
   <p class="est-msg" id="estMsg"></p>
   <div class="est-body">
     <div class="paper" id="estPaper"></div>
     <div class="est-pick"><div class="pick-head"><strong>부품 추가</strong><span class="muted">체크하면 위 견적서에 바로 들어갑니다</span><span class="sp"></span><label>단가표 차종 <select id="estModel"><option>PCX-A</option><option>포르자</option><option>NMAX</option><option>XMAX</option><option>범용</option></select></label><input type="search" id="estQ" placeholder="부품 검색"></div><table><thead><tr><th></th><th>부품</th><th class="n">부품가</th><th class="n">공임</th><th class="n">수량</th></tr></thead><tbody id="estPick"></tbody></table></div>
   </div>
-  <div class="est-tools"><strong>수리 견적서</strong><div class="est-acts"><button class="btn" id="estReset">선택 초기화</button><button class="btn" id="estSave" style="font-weight:700;border-color:var(--c0)">견적 저장</button><button class="btn danger" id="estPrint">저장 후 인쇄 / PDF</button><button class="btn close" id="estClose">닫기</button></div></div>
+  <div class="est-tools"><strong>수리 견적서</strong><div class="est-acts"><button class="btn" id="estReset">선택 초기화</button><button class="btn" id="estSave" style="font-weight:700;border-color:var(--c0)">견적 저장</button><button class="btn danger" id="estPrint">저장 후 인쇄 / PDF</button></div></div>
 </div>
 <footer>집계 기준: 출고 준비는 오늘부터 7일 내 출고 예정 계약, 중도반납은 인수형 계약(자차리스·연장 제외), 월별 출고는 신차 출고완료 기준입니다. CMS 데이터는 평일 08~19시 매시 갱신되며, 새로고침을 누르면 최신 값을 다시 불러옵니다.</footer>
 </div>
