@@ -304,10 +304,15 @@ function tokenRequest_(params) {
 
 function mcpAuthCallback(req) {
   try {
+    const code = req.parameter.code || '';
+    if (code && CacheService.getScriptCache().get('mcp_code_done') === code) {
+      return HtmlService.createHtmlOutput('<h2>연결 완료</h2><p>이 창을 닫고 편집기에서 whoAmI 와 testCms 를 실행해 보세요.</p>');
+    }
     const verifier = CacheService.getScriptCache().get('mcp_pkce');
     if (!verifier) throw new Error('로그인 시간이 지났습니다. connectMcp 를 다시 실행하세요.');
     const j = tokenRequest_({ grant_type: 'authorization_code', code: req.parameter.code, redirect_uri: cbUrl_(), code_verifier: verifier });
     setProp_('CMS_MCP_URL', MCP_RESOURCE);
+    CacheService.getScriptCache().put('mcp_code_done', code, 600);
     return HtmlService.createHtmlOutput('<h2>연결 완료</h2><p>이 창을 닫고 편집기에서 testCms 를 실행해 보세요.' +
       (j.refresh_token ? '' : '<br>(주의: 로그인 유지 토큰을 받지 못해 잠시 뒤 다시 로그인이 필요할 수 있습니다.)') + '</p>');
   } catch (e) {
@@ -339,7 +344,7 @@ function resetMcp() {
   ['MCP_CLIENT_ID', 'MCP_CLIENT_SECRET', 'MCP_REFRESH_TOKEN', 'MCP_AUTH_URL', 'MCP_TOKEN_URL', 'MCP_REG_URL']
     .forEach((k) => PropertiesService.getScriptProperties().deleteProperty(k));
   CacheService.getScriptCache().removeAll(['mcp_at', 'mcp_pkce', 'cms']);
-  Logger.log('초기화 완료. 이제 connectMcp 를 실행하세요.');
+  Logger.log('초기화 완료 (코드 버전 2). 이제 connectMcp 를 실행하세요.');
 }
 
 function cachedCms_() {
