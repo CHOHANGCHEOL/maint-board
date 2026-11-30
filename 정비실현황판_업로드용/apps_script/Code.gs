@@ -242,6 +242,7 @@ function probeAuth() {
 // 1) 편집기에서 connectMcp 실행 → 로그에 나온 주소를 브라우저로 열어 로그인 → "연결 완료" 화면
 // 2) 그 뒤로는 저장된 로그인 정보로 자동 조회한다(스크립트 속성 MCP_REFRESH_TOKEN 등에 저장).
 const MCP_RESOURCE = 'https://ai-cd.tayota.co.kr/mcp';
+const MCP_SCOPE = 'openid profile email offline_access';
 const MCP_META = 'https://ai-cd.tayota.co.kr/.well-known/oauth-protected-resource/mcp';
 
 function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
@@ -265,7 +266,7 @@ function registerClient_(m) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ client_name: '정비실 현황판 (Apps Script)', redirect_uris: [cbUrl_()],
       grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
-      token_endpoint_auth_method: 'none', scope: 'openid offline_access' }),
+      token_endpoint_auth_method: 'none', scope: MCP_SCOPE }),
   });
   if (r.getResponseCode() >= 300) throw new Error('클라이언트 자동 등록 실패 HTTP ' + r.getResponseCode() + ' ' + String(r.getContentText()).slice(0, 300));
   const c = JSON.parse(r.getContentText());
@@ -281,7 +282,7 @@ function connectMcp() {
   CacheService.getScriptCache().put('mcp_pkce', verifier, 900);
   const challenge = b64url_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier, Utilities.Charset.US_ASCII));
   const state = ScriptApp.newStateToken().withMethod('mcpAuthCallback').withTimeout(900).createToken();
-  const q = { response_type: 'code', client_id: prop_('MCP_CLIENT_ID'), redirect_uri: cbUrl_(), scope: 'openid offline_access',
+  const q = { response_type: 'code', client_id: prop_('MCP_CLIENT_ID'), redirect_uri: cbUrl_(), scope: MCP_SCOPE,
     state: state, code_challenge: challenge, code_challenge_method: 'S256', resource: MCP_RESOURCE };
   const url = m.auth + '?' + Object.keys(q).map((k) => k + '=' + encodeURIComponent(q[k])).join('&');
   Logger.log('아래 주소를 브라우저에서 열어 로그인하세요 (15분 안에):');
@@ -331,6 +332,14 @@ function whoAmI() {
   ['preferred_username', 'email', 'name', 'sub', 'azp', 'aud', 'scope', 'realm_access']
     .forEach((k) => Logger.log(k + ': ' + JSON.stringify(c[k])));
   Logger.log('만료: ' + new Date((c.exp || 0) * 1000));
+}
+
+// 편집기에서 실행: 저장된 CMS-MCP 로그인·등록 정보를 모두 지운다(다시 connectMcp 부터).
+function resetMcp() {
+  ['MCP_CLIENT_ID', 'MCP_CLIENT_SECRET', 'MCP_REFRESH_TOKEN', 'MCP_AUTH_URL', 'MCP_TOKEN_URL', 'MCP_REG_URL']
+    .forEach((k) => PropertiesService.getScriptProperties().deleteProperty(k));
+  CacheService.getScriptCache().removeAll(['mcp_at', 'mcp_pkce', 'cms']);
+  Logger.log('초기화 완료. 이제 connectMcp 를 실행하세요.');
 }
 
 function cachedCms_() {
