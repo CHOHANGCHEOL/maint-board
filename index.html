@@ -278,6 +278,39 @@ tbody tr:hover td { background: #FAFAF8; }
 .est-msg { max-width: 820px; margin: -2px auto 10px; padding: 8px 12px; border-radius: 8px; background: #111318; color: #fff; font-size: 13px; font-weight: 600; }
 .est-msg:empty { display: none; }
 @media print { .est-msg { display: none !important; } }
+
+/* ── 부드러운 화면 전환·클릭 효과 ── */
+:root { --ease: cubic-bezier(.2,.75,.25,1); }
+@keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes mbFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mbPop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes mbToast { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes mbGrowX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes mbGrowY { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.page.on > * { animation: mbRise .42s var(--ease) both; }
+.page.on > *:nth-child(2) { animation-delay: .05s; }
+.page.on > *:nth-child(3) { animation-delay: .1s; }
+.page.on > *:nth-child(4) { animation-delay: .15s; }
+.page.on > *:nth-child(n+5) { animation-delay: .2s; }
+.tabs { position: relative; }
+.tab { position: relative; z-index: 1; transition: color .25s var(--ease), background-color .25s var(--ease), transform .12s var(--ease); }
+.tabs.mb-ind .tab.on { background: transparent; box-shadow: none; }
+.tab-ind { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--c0); box-shadow: 0 2px 8px rgba(47,91,255,.28); transition: transform .38s var(--ease), width .38s var(--ease); pointer-events: none; }
+.btn, .chip { transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease), transform .12s var(--ease); }
+.btn:not(:disabled):hover, .chip:hover { box-shadow: 0 2px 6px rgba(17,19,24,.10); }
+.btn:not(:disabled):active, .chip:active, .tab:active, .vcol.click:active { transform: scale(.96); }
+.panel { transition: box-shadow .25s var(--ease); }
+.overlay:not([hidden]) { animation: mbFade .2s ease both; }
+.overlay:not([hidden]) .modal { animation: mbPop .28s var(--ease) both; }
+.est-wrap:not([hidden]) { animation: mbFade .2s ease both; }
+.est-wrap:not([hidden]) > * { animation: mbPop .32s var(--ease) both; }
+.toast:not([hidden]) { animation: mbToast .3s var(--ease) both; }
+tbody tr { animation: mbFade .3s ease both; }
+.page.on .bar .fill { transform-origin: left center; animation: mbGrowX .6s var(--ease) both; }
+.page.on .vcol .stack { transform-origin: bottom center; animation: mbGrowY .6s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
@@ -413,9 +446,15 @@ function cbChart(box, rows, key, openSet, color, rerender) {
 }
 
 /* 탭 */
+const tabInd = (() => { const t = $('tabs'); if (!t) return () => {}; const ind = document.createElement('span'); ind.className = 'tab-ind'; t.prepend(ind); t.classList.add('mb-ind');
+  const place = () => { const on = t.querySelector('.tab.on'); if (!on) return; ind.style.width = on.offsetWidth + 'px'; ind.style.transform = 'translateX(' + on.offsetLeft + 'px)'; };
+  const ro = new ResizeObserver(place); ro.observe(t); return place; })();
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
+  const cur = document.querySelector('.page.on');
+  if (cur && cur.id === 'p-' + b.dataset.t) return;
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === 'p-' + b.dataset.t));
+  tabInd(); b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   history.replaceState(null, '', '#' + b.dataset.t);
 }));
 const h = location.hash.slice(1); if (h) { const b = document.querySelector('.tab[data-t="' + h + '"]'); if (b) b.click(); }
