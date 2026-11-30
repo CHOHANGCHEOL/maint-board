@@ -2,12 +2,17 @@
  * 정비실 현황판 — 수정 내용 저장소 (Google Apps Script 웹 앱)
  *
  * 저장하는 것: 매물 미등록 차량 상태값, 숨긴(삭제) 차량, 부품·공임 단가, 변경 기록
- * CMS 실시간 조회: 페이지의 [새로고침]을 누르면 CMS DB(읽기 전용 계정)를 직접 조회해 돌려준다.
- *   접속 정보는 코드가 아니라 스크립트 속성에 둔다 (프로젝트 설정 → 스크립트 속성):
+ * CMS 실시간 조회: 페이지의 [새로고침]을 누르면 CMS를 조회해 돌려준다. 두 방식 중 설정된 것을 쓴다.
+ *   설정은 코드가 아니라 스크립트 속성에 둔다 (프로젝트 설정 → 스크립트 속성).
+ *   (가) CMS-MCP 서버 경유 (우선)
+ *     CMS_MCP_URL   예) https://ai-cd.tayota.co.kr/mcp
+ *     CMS_MCP_AUTH  (서버가 키를 요구할 때만) 보낼 헤더 값. 예) Bearer xxxxx
+ *     CMS_MCP_AUTH_HEADER (기본 Authorization) 키를 다른 헤더로 받는 서버일 때만
+ *     → 먼저 편집기에서 probeMcp 를 실행해 서버가 인증을 요구하는지 확인한다.
+ *   (나) DB 직접 접속
  *     CMS_JDBC_URL  예) jdbc:mysql://DB주소:3306/DB이름?useUnicode=true&characterEncoding=UTF-8
- *     CMS_DB_USER   읽기 전용 계정
- *     CMS_DB_PASS   비밀번호
- *   속성이 없으면 실시간 조회 없이 기존처럼 동작한다(매시 자동 갱신 값만 보임).
+ *     CMS_DB_USER / CMS_DB_PASS  읽기 전용 계정
+ *   아무것도 없으면 실시간 조회 없이 기존처럼 동작한다(매시 자동 갱신 값만 보임).
  *
  * 설치: README의 "Apps Script 배포" 순서를 따르세요.
  */
@@ -132,6 +137,89 @@ function query_(conn, sql) {
   return rows;
 }
 
+// ───── CMS-MCP 서버 경유 조회 ─────
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
+
+function mcpHeaders_(sid) {
+  const h = { Accept: 'application/json, text/event-stream' };
+  const auth = prop_('CMS_MCP_AUTH');
+  if (auth) h[prop_('CMS_MCP_AUTH_HEADER') || 'Authorization'] = auth;
+  if (sid) h['Mcp-Session-Id'] = sid;
+  return h;
+}
+
+// 응답 본문이 JSON 이든 SSE(data: ...) 든 JSON-RPC 메시지를 꺼낸다.
+function mcpParse_(text, id) {
+  const msgs = [];
+  const t = String(text || '').trim();
+  if (t.charAt(0) === '{' || t.charAt(0) === '[') {
+    const v = JSON.parse(t); (Array.isArray(v) ? v : [v]).forEach((m) => msgs.push(m));
+  } else {
+    t.split(/\r?\n/).forEach((line) => {
+      if (line.indexOf('data:') === 0) { try { msgs.push(JSON.parse(line.slice(5).trim())); } catch (e) { /* 무시 */ } }
+    });
+  }
+  return msgs.filter((m) => m && m.id === id)[0] || null;
+}
+
+function mcpPost_(url, sid, body) {
+  return UrlFetchApp.fetch(url, {
+    method: 'post', contentType: 'application/json', headers: mcpHeaders_(sid),
+    payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: true,
+  });
+}
+
+function mcpOpen_(url) {
+  const r = mcpPost_(url, '', { jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'maint-board', version: '1' } } });
+  const code = r.getResponseCode();
+  if (code !== 200) throw new Error('CMS-MCP 연결 실패 HTTP ' + code + ' ' + String(r.getContentText()).slice(0, 200));
+  const hs = r.getAllHeaders();
+  const sid = hs['Mcp-Session-Id'] || hs['mcp-session-id'] || '';
+  mcpPost_(url, sid, { jsonrpc: '2.0', method: 'notifications/initialized' });
+  return sid;
+}
+
+function mcpQuery_(url, sid, id, sql) {
+  const r = mcpPost_(url, sid, { jsonrpc: '2.0', id: id, method: 'tools/call', params: { name: 'query_db', arguments: { sql: sql } } });
+  if (r.getResponseCode() !== 200) throw new Error('query_db HTTP ' + r.getResponseCode());
+  const m = mcpParse_(r.getContentText(), id);
+  if (!m) throw new Error('query_db 응답을 읽지 못함');
+  if (m.error) throw new Error('query_db 오류: ' + (m.error.message || JSON.stringify(m.error)));
+  const res = m.result || {};
+  if (res.isError) throw new Error('query_db 오류: ' + JSON.stringify(res.content).slice(0, 200));
+  if (res.structuredContent && res.structuredContent.rows) return res.structuredContent.rows;
+  const txt = (res.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+  const v = JSON.parse(txt);
+  return Array.isArray(v) ? v : (v.rows || []);
+}
+
+function fetchViaMcp_(url) {
+  const sid = mcpOpen_(url);
+  const data = {};
+  let id = 10;
+  Object.keys(CMS_QUERIES).forEach((k) => { data[k] = mcpQuery_(url, sid, id++, CMS_QUERIES[k]); });
+  return data;
+}
+
+// 편집기에서 실행: CMS-MCP 서버가 인증을 요구하는지, 어떤 방식인지 로그로 보여 준다(데이터는 조회하지 않음).
+function probeMcp() {
+  const url = prop_('CMS_MCP_URL') || 'https://ai-cd.tayota.co.kr/mcp';
+  const r = mcpPost_(url, '', { jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'maint-board-probe', version: '1' } } });
+  const hs = r.getAllHeaders();
+  Logger.log('HTTP ' + r.getResponseCode());
+  Logger.log('WWW-Authenticate: ' + (hs['WWW-Authenticate'] || hs['www-authenticate'] || '(없음)'));
+  Logger.log('본문: ' + String(r.getContentText()).slice(0, 300));
+  if (r.getResponseCode() === 200) {
+    const sid = hs['Mcp-Session-Id'] || hs['mcp-session-id'] || '';
+    mcpPost_(url, sid, { jsonrpc: '2.0', method: 'notifications/initialized' });
+    const t = mcpPost_(url, sid, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    const m = mcpParse_(t.getContentText(), 2);
+    Logger.log('도구: ' + (m && m.result ? m.result.tools.map((x) => x.name).join(', ') : String(t.getContentText()).slice(0, 200)));
+  }
+}
+
 function cachedCms_() {
   const s = CacheService.getScriptCache().get('cms');
   return s ? JSON.parse(s) : null;
@@ -143,12 +231,17 @@ function fetchCms_() {
   try {
     const prev = cachedCms_();
     if (prev && Date.now() - prev.ts < CMS_MIN_GAP_SEC * 1000) return prev;
-    const conn = cmsConn_();
-    if (!conn) throw new Error('CMS 접속 정보(스크립트 속성)가 설정되지 않음');
-    const data = {};
-    try {
-      Object.keys(CMS_QUERIES).forEach((k) => { data[k] = query_(conn, CMS_QUERIES[k]); });
-    } finally { conn.close(); }
+    let data = {};
+    const mcpUrl = prop_('CMS_MCP_URL');
+    if (mcpUrl) {
+      data = fetchViaMcp_(mcpUrl);
+    } else {
+      const conn = cmsConn_();
+      if (!conn) throw new Error('CMS 접속 정보(스크립트 속성)가 설정되지 않음');
+      try {
+        Object.keys(CMS_QUERIES).forEach((k) => { data[k] = query_(conn, CMS_QUERIES[k]); });
+      } finally { conn.close(); }
+    }
     const cms = { ts: Date.now(), updated: now_(), data: data };
     try { CacheService.getScriptCache().put('cms', JSON.stringify(cms), 21600); } catch (e) { /* 100KB 초과 시 캐시 생략 */ }
     return cms;
