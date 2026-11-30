@@ -1,7 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "mcp__CMS-MCP__query_db"
-    ]
-  }
-}
