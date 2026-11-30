@@ -279,6 +279,15 @@ tbody tr:hover td { background: #FAFAF8; }
 .est-msg:empty { display: none; }
 @media print { .est-msg { display: none !important; } }
 
+/* 견적서 하단 버튼: 격자로 배치해 어떤 브라우저에서도 겹치지 않게 */
+.est-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.est-acts { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: 8px; }
+.est-acts .btn { margin: 0; white-space: nowrap; flex: none; padding: 8px 14px; font-size: 14px; }
+@media (max-width: 700px) {
+  .est-tools strong { width: 100%; }
+  .est-acts { width: 100%; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .est-acts .btn { width: 100%; padding: 10px 6px; }
+}
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -379,7 +388,7 @@ tbody tr { animation: mbFade .3s ease both; }
     <div class="paper" id="estPaper"></div>
     <div class="est-pick"><div class="pick-head"><strong>부품 추가</strong><span class="muted">체크하면 위 견적서에 바로 들어갑니다</span><span class="sp"></span><label>단가표 차종 <select id="estModel"><option>PCX-A</option><option>포르자</option><option>NMAX</option><option>XMAX</option><option>범용</option></select></label><input type="search" id="estQ" placeholder="부품 검색"></div><table><thead><tr><th></th><th>부품</th><th class="n">부품가</th><th class="n">공임</th><th class="n">수량</th></tr></thead><tbody id="estPick"></tbody></table></div>
   </div>
-  <div class="est-tools"><strong>수리 견적서</strong><span class="sp"></span><button class="btn" id="estReset">선택 초기화</button><button class="btn" id="estSave" style="font-weight:700;border-color:var(--c0)">견적 저장</button><button class="btn danger" id="estPrint">저장 후 인쇄 / PDF</button><button class="btn close" id="estClose">닫기</button></div>
+  <div class="est-tools"><strong>수리 견적서</strong><div class="est-acts"><button class="btn" id="estReset">선택 초기화</button><button class="btn" id="estSave" style="font-weight:700;border-color:var(--c0)">견적 저장</button><button class="btn danger" id="estPrint">저장 후 인쇄 / PDF</button><button class="btn close" id="estClose">닫기</button></div></div>
 </div>
 <footer>집계 기준: 출고 준비는 오늘부터 7일 내 출고 예정 계약, 중도반납은 인수형 계약(자차리스·연장 제외), 월별 출고는 신차 출고완료 기준입니다. CMS 데이터는 평일 08~19시 매시 갱신되며, 새로고침을 누르면 최신 값을 다시 불러옵니다.</footer>
 </div>
