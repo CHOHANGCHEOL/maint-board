@@ -220,6 +220,23 @@ function probeMcp() {
   }
 }
 
+// 편집기에서 실행: CMS-MCP 서버의 로그인(OAuth) 방식을 로그로 보여 준다(비밀값 없음).
+function probeAuth() {
+  const get = (u) => {
+    const r = UrlFetchApp.fetch(u, { muteHttpExceptions: true, headers: { Accept: 'application/json' } });
+    Logger.log(u + ' → HTTP ' + r.getResponseCode());
+    try { return JSON.parse(r.getContentText()); } catch (e) { Logger.log(String(r.getContentText()).slice(0, 200)); return {}; }
+  };
+  const pr = get('https://ai-cd.tayota.co.kr/.well-known/oauth-protected-resource/mcp');
+  const as = (pr.authorization_servers || [])[0] || 'https://ai-cd.tayota.co.kr';
+  Logger.log('인증 서버: ' + as);
+  let md = get(as.replace(/\/$/, '') + '/.well-known/oauth-authorization-server');
+  if (!md.token_endpoint) md = get(as.replace(/\/$/, '') + '/.well-known/openid-configuration');
+  ['grant_types_supported', 'registration_endpoint', 'token_endpoint_auth_methods_supported', 'scopes_supported', 'code_challenge_methods_supported']
+    .forEach((k) => Logger.log(k + ': ' + JSON.stringify(md[k])));
+  Logger.log('이 스크립트의 콜백 주소: https://script.google.com/macros/d/' + ScriptApp.getScriptId() + '/usercallback');
+}
+
 function cachedCms_() {
   const s = CacheService.getScriptCache().get('cms');
   return s ? JSON.parse(s) : null;
