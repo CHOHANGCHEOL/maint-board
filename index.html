@@ -300,6 +300,45 @@ body.printing .est-x { display: none !important; }
   .est-x { padding: 0; width: 40px; height: 40px; font-size: 0; display: grid; place-items: center; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
   .est-x::before { content: "✕"; font-size: 18px; }
 }
+/* ── 수리 견적서 새 디자인 ── */
+.paper { border-radius: 14px; padding: 40px 44px 32px; font-size: 14px; color: #14161B; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.paper h1 { text-align: left; font-size: 28px; font-weight: 800; letter-spacing: -.5px; margin: 0; }
+.ep-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding-bottom: 18px; border-bottom: 2px solid #14161B; }
+.ep-sub { margin: 6px 0 0; color: #6B6F7A; font-size: 14px; }
+.ep-meta { display: grid; grid-template-columns: auto minmax(120px, 160px); gap: 6px 18px; align-items: center; }
+.ep-meta .ep-kv { display: contents; }
+.ep-kv span { color: #6B6F7A; font-size: 12px; font-weight: 600; }
+.ep-kv b { font-weight: 600; }
+.ep-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; padding: 18px 0; border-bottom: 1px solid #E6E7EB; }
+.ep-info .ep-kv { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ep-info .ep-kv b { overflow-wrap: anywhere; }
+.paper table.ep-items { margin: 18px 0 0; border-collapse: collapse; }
+.paper .ep-items th, .paper .ep-items td { border: 0; border-bottom: 1px solid #ECEDF0; padding: 11px 8px; background: transparent; text-align: left; }
+.paper .ep-items th { color: #6B6F7A; font-size: 12px; font-weight: 600; border-bottom: 1px solid #14161B; }
+.paper .ep-items .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paper .ep-items .ep-no { color: #9A9EA8; }
+.paper .ep-items .ep-amt { font-weight: 700; }
+.paper .ep-items .ep-empty td { color: #9A9EA8; text-align: center; padding: 18px 8px; }
+.ep-sum { margin-left: auto; width: min(360px, 100%); padding-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.ep-line { display: flex; justify-content: space-between; color: #4B4F59; font-variant-numeric: tabular-nums; }
+.ep-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; padding: 14px 16px; border-radius: 12px; background: #EEF2FF; }
+.ep-total span { font-size: 13px; font-weight: 700; color: #2F5BFF; }
+.ep-total b { font-size: 24px; font-weight: 800; color: #2F5BFF; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ep-memo { margin-top: 22px; display: flex; flex-direction: column; gap: 6px; }
+.ep-memo span { color: #6B6F7A; font-size: 12px; font-weight: 600; }
+.paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; border-radius: 10px; padding: 10px 12px; min-height: 70px; }
+.paper input.inl { border: 0; border-bottom: 1px solid #DADCE2; padding: 4px 2px; }
+.paper input.inl:focus, .paper textarea.inl:focus { outline: none; border-color: #2F5BFF; }
+.ep-note { margin: 16px 0 0; color: #9A9EA8; font-size: 12px; line-height: 1.6; }
+body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
+@media (max-width: 600px) {
+  .paper { padding: 22px 16px 18px; font-size: 13px; }
+  .paper h1 { font-size: 22px; letter-spacing: -.3px; }
+  .ep-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .ep-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paper .ep-items th, .paper .ep-items td { padding: 9px 4px; font-size: 12px; }
+  .ep-total b { font-size: 20px; }
+}
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -708,24 +747,41 @@ function renderEstLog() {
 }
 function renderPaper() {
   const c = E.car || {}; const P = $('estPaper'); P.replaceChildren();
-  P.appendChild(el('h1', '', '수리 견적서'));
-  const cg = (tb) => { const g = el('colgroup'); [16, 24, 10, 16, 16, 18].forEach((w) => { const c = el('col'); c.style.width = w + '%'; g.appendChild(c); }); tb.appendChild(g); return tb; };
-  const info = cg(el('table')); const row = (pairs) => { const tr = el('tr'); pairs.forEach(([k, v]) => { tr.append(el('th', '', k)); const d = el('td'); d.colSpan = 2; d.textContent = v == null || v === '' ? '—' : v; tr.appendChild(d); }); info.appendChild(tr); };
-  row([['차량번호', c.plate], ['차종', c.model]]); row([['차대번호(끝 6자리)', c.chassis6], ['업체명', c.client]]); row([['해지 적용일', c.apply_date], ['보험만기', c.insu_end]]);
-  const tr = el('tr'); tr.append(el('th', '', '견적일')); { const dd = el('td', '', D.meta.today); dd.colSpan = 2; tr.appendChild(dd); } tr.append(el('th', '', '작성자')); const wd = el('td'); wd.colSpan = 2; const wi = el('input', 'inl'); wi.value = E.writer; wi.addEventListener('input', () => { E.writer = wi.value; }); wd.appendChild(wi); tr.appendChild(wd); info.appendChild(tr);
+  const v = (x) => (x == null || x === '' ? '—' : String(x));
+  /* 머리: 제목 + 견적일·작성자 */
+  const head = el('div', 'ep-head');
+  const ht = el('div'); ht.append(el('h1', '', '수리 견적서'), el('p', 'ep-sub', v(c.plate) + ' · ' + v(c.model)));
+  const meta = el('div', 'ep-meta');
+  const m1 = el('div', 'ep-kv'); m1.append(el('span', '', '견적일'), el('b', '', D.meta.today));
+  const m2 = el('div', 'ep-kv'); m2.appendChild(el('span', '', '작성자')); const wi = el('input', 'inl'); wi.placeholder = '이름'; wi.value = E.writer; wi.addEventListener('input', () => { E.writer = wi.value; }); m2.appendChild(wi);
+  meta.append(m1, m2); head.append(ht, meta); P.appendChild(head);
+  /* 차량 정보 */
+  const info = el('div', 'ep-info');
+  [['차량번호', c.plate], ['차종', c.model], ['업체명', c.client], ['차대번호(끝 6자리)', c.chassis6], ['해지 적용일', c.apply_date], ['보험만기', c.insu_end]].forEach(([k, x]) => { const d = el('div', 'ep-kv'); d.append(el('span', '', k), el('b', '', v(x))); info.appendChild(d); });
   P.appendChild(info);
-  const t = cg(el('table')); const h = el('tr'); { const th0 = el('th', '', '항목'); th0.colSpan = 2; h.appendChild(th0); } ['수량', '부품가', '공임', '금액'].forEach((x) => h.appendChild(el('th', '', x))); t.appendChild(h);
-  let n = 0, sp = 0, sl = 0;
-  [...E.sel.values()].forEach(({ p, qty }) => { const pr = Number(p.price) || 0, lb = Number(p.labor) || 0; sp += pr * qty; sl += lb * qty; const r = el('tr'); { const nm = el('td', '', (++n) + '. ' + p.part); nm.colSpan = 2; r.appendChild(nm); } r.appendChild(el('td', 'n', String(qty))); r.appendChild(el('td', 'n', won(pr * qty))); r.appendChild(el('td', 'n', won(lb * qty))); r.appendChild(el('td', 'n', won((pr + lb) * qty))); t.appendChild(r); });
+  /* 항목 표 */
+  const t = el('table', 'ep-items'); const g = el('colgroup'); [7, 37, 10, 15, 15, 16].forEach((w) => { const cc = el('col'); cc.style.width = w + '%'; g.appendChild(cc); }); t.appendChild(g);
+  const h = el('tr'); ['#', '항목', '수량', '부품가', '공임', '금액'].forEach((x, i) => h.appendChild(el('th', i >= 2 ? 'n' : '', x))); const th = el('thead'); th.appendChild(h); t.appendChild(th);
+  const tb = el('tbody'); let n = 0, sp = 0, sl = 0;
+  [...E.sel.values()].forEach(({ p, qty }) => { const pr = Number(p.price) || 0, lb = Number(p.labor) || 0; sp += pr * qty; sl += lb * qty; const r = el('tr');
+    r.append(el('td', 'ep-no', String(++n)), el('td', '', p.part), el('td', 'n', String(qty)), el('td', 'n', won(pr * qty)), el('td', 'n', won(lb * qty)), el('td', 'n ep-amt', won((pr + lb) * qty))); tb.appendChild(r); });
+  if (!E.sel.size) { const r = el('tr', 'ep-empty'); const d = el('td', '', '아래 부품 목록에서 체크하면 여기에 추가됩니다.'); d.colSpan = 6; r.appendChild(d); tb.appendChild(r); }
   let sx = 0;
-  E.extra.forEach((x, i) => { const r = el('tr'); const nd = el('td'); nd.colSpan = 2; nd.style.whiteSpace = 'nowrap'; nd.appendChild(document.createTextNode((++n) + '. ')); const ni = el('input', 'inl'); ni.style.width = 'calc(100% - 2.2em)'; ni.placeholder = '기타 항목 (직접 입력)'; ni.value = x.name; nd.appendChild(ni); r.appendChild(nd); r.appendChild(el('td', 'n', '')); r.appendChild(el('td', 'n', '')); r.appendChild(el('td', 'n', '')); const ad = el('td', 'n'); const ai = el('input', 'inl'); ai.type = 'number'; ai.min = '0'; ai.step = '100'; ai.style.textAlign = 'right'; ai.value = x.amt; ad.appendChild(ai); r.appendChild(ad);
+  E.extra.forEach((x, i) => { const r = el('tr', 'ep-extra'); r.appendChild(el('td', 'ep-no', String(++n)));
+    const nd = el('td'); nd.colSpan = 4; const ni = el('input', 'inl'); ni.placeholder = '기타 항목 (직접 입력)'; ni.value = x.name; nd.appendChild(ni); r.appendChild(nd);
+    const ad = el('td', 'n'); const ai = el('input', 'inl'); ai.type = 'number'; ai.min = '0'; ai.step = '100'; ai.placeholder = '금액'; ai.style.textAlign = 'right'; ai.value = x.amt; ad.appendChild(ai); r.appendChild(ad);
     ni.addEventListener('input', () => { x.name = ni.value; }); ai.addEventListener('change', () => { x.amt = ai.value; if (i === E.extra.length - 1 && (x.name || x.amt)) E.extra.push({ name: '', amt: '' }); renderPaper(); });
-    sx += Number(x.amt) || 0; t.appendChild(r); });
-  const tot = (label, v) => { const r = el('tr', 'tot'); const a = el('td', '', label); a.colSpan = 5; a.style.textAlign = 'right'; r.append(a, el('td', 'n', won(v))); t.appendChild(r); };
-  tot('부품 합계', sp); tot('공임 합계', sl); if (sx) tot('기타 합계', sx); tot('총 견적 금액 (부가세 포함)', sp + sl + sx);
-  P.appendChild(t);
-  const mt = cg(el('table')); const mr = el('tr'); mr.appendChild(el('th', '', '비고')); const md = el('td'); md.colSpan = 5; const mi = el('textarea', 'inl'); mi.value = E.memo; mi.placeholder = '점검 내용, 특이사항 등'; mi.addEventListener('input', () => { E.memo = mi.value; }); md.appendChild(mi); mr.appendChild(md); mt.appendChild(mr); P.appendChild(mt);
-  P.appendChild(el('p', '', '※ 부품가·공임은 소비자가 기준(부가세 포함)이며, 공임은 혼다/야마하 기준 시간당 125cc 이하 46,200원, 125cc 초과 64,900원입니다. 실제 수리 시 금액이 달라질 수 있습니다.'));
+    sx += Number(x.amt) || 0; tb.appendChild(r); });
+  t.appendChild(tb); P.appendChild(t);
+  /* 합계 */
+  const sum = el('div', 'ep-sum');
+  const line = (k, x) => { const d = el('div', 'ep-line'); d.append(el('span', '', k), el('b', '', won(x))); sum.appendChild(d); };
+  line('부품 합계', sp); line('공임 합계', sl); if (sx) line('기타 합계', sx);
+  const total = el('div', 'ep-total'); total.append(el('span', '', '총 견적 금액 (부가세 포함)'), el('b', '', won(sp + sl + sx))); sum.appendChild(total);
+  P.appendChild(sum);
+  /* 비고 */
+  const memo = el('div', 'ep-memo'); memo.appendChild(el('span', '', '비고')); const mi = el('textarea', 'inl'); mi.value = E.memo; mi.placeholder = '점검 내용, 특이사항 등'; mi.addEventListener('input', () => { E.memo = mi.value; }); memo.appendChild(mi); P.appendChild(memo);
+  P.appendChild(el('p', 'ep-note', '부품가·공임은 소비자가 기준(부가세 포함)이며, 공임은 혼다/야마하 기준 시간당 125cc 이하 46,200원, 125cc 초과 64,900원입니다. 실제 수리 시 금액이 달라질 수 있습니다.'));
   E.total = sp + sl + sx; E.items = [...E.sel.values()].map(({ p, qty }) => p.part + (qty > 1 ? ' x' + qty : '')).concat(E.extra.filter((x) => x.name || Number(x.amt)).map((x) => (x.name || '기타') + ' ' + (Number(x.amt) || 0) + '원')).join(', ');
 }
 $('estModel').addEventListener('change', (e) => { E.model = e.target.value; renderEst(); });
