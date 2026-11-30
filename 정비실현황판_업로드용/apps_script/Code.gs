@@ -144,6 +144,7 @@ function mcpHeaders_(sid) {
   const h = { Accept: 'application/json, text/event-stream' };
   const auth = prop_('CMS_MCP_AUTH');
   if (auth) h[prop_('CMS_MCP_AUTH_HEADER') || 'Authorization'] = auth;
+  else { const at = mcpAccessToken_(); if (at) h.Authorization = 'Bearer ' + at; }
   if (sid) h['Mcp-Session-Id'] = sid;
   return h;
 }
@@ -235,6 +236,90 @@ function probeAuth() {
   ['grant_types_supported', 'registration_endpoint', 'token_endpoint_auth_methods_supported', 'scopes_supported', 'code_challenge_methods_supported']
     .forEach((k) => Logger.log(k + ': ' + JSON.stringify(md[k])));
   Logger.log('이 스크립트의 콜백 주소: https://script.google.com/macros/d/' + ScriptApp.getScriptId() + '/usercallback');
+}
+
+// ───── CMS-MCP 로그인(OAuth, Keycloak) ─────
+// 1) 편집기에서 connectMcp 실행 → 로그에 나온 주소를 브라우저로 열어 로그인 → "연결 완료" 화면
+// 2) 그 뒤로는 저장된 로그인 정보로 자동 조회한다(스크립트 속성 MCP_REFRESH_TOKEN 등에 저장).
+const MCP_RESOURCE = 'https://ai-cd.tayota.co.kr/mcp';
+const MCP_META = 'https://ai-cd.tayota.co.kr/.well-known/oauth-protected-resource/mcp';
+
+function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
+function jget_(u) { return JSON.parse(UrlFetchApp.fetch(u, { headers: { Accept: 'application/json' } }).getContentText()); }
+function cbUrl_() { return 'https://script.google.com/macros/d/' + ScriptApp.getScriptId() + '/usercallback'; }
+function b64url_(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ''); }
+
+function authMeta_() {
+  if (prop_('MCP_TOKEN_URL')) return { auth: prop_('MCP_AUTH_URL'), token: prop_('MCP_TOKEN_URL'), reg: prop_('MCP_REG_URL') };
+  const as = (jget_(MCP_META).authorization_servers || [])[0];
+  const md = jget_(as.replace(/\/$/, '') + '/.well-known/oauth-authorization-server');
+  setProp_('MCP_AUTH_URL', md.authorization_endpoint);
+  setProp_('MCP_TOKEN_URL', md.token_endpoint);
+  setProp_('MCP_REG_URL', md.registration_endpoint || '');
+  return { auth: md.authorization_endpoint, token: md.token_endpoint, reg: md.registration_endpoint };
+}
+
+function registerClient_(m) {
+  if (prop_('MCP_CLIENT_ID')) return;
+  const r = UrlFetchApp.fetch(m.reg, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ client_name: '정비실 현황판 (Apps Script)', redirect_uris: [cbUrl_()],
+      grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
+      token_endpoint_auth_method: 'none', scope: 'openid offline_access' }),
+  });
+  if (r.getResponseCode() >= 300) throw new Error('클라이언트 자동 등록 실패 HTTP ' + r.getResponseCode() + ' ' + String(r.getContentText()).slice(0, 300));
+  const c = JSON.parse(r.getContentText());
+  setProp_('MCP_CLIENT_ID', c.client_id);
+  if (c.client_secret) setProp_('MCP_CLIENT_SECRET', c.client_secret);
+}
+
+// 편집기에서 실행: 로그인 주소를 로그에 출력한다.
+function connectMcp() {
+  const m = authMeta_();
+  registerClient_(m);
+  const verifier = (Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  CacheService.getScriptCache().put('mcp_pkce', verifier, 900);
+  const challenge = b64url_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier, Utilities.Charset.US_ASCII));
+  const state = ScriptApp.newStateToken().withMethod('mcpAuthCallback').withTimeout(900).createToken();
+  const q = { response_type: 'code', client_id: prop_('MCP_CLIENT_ID'), redirect_uri: cbUrl_(), scope: 'openid offline_access',
+    state: state, code_challenge: challenge, code_challenge_method: 'S256', resource: MCP_RESOURCE };
+  const url = m.auth + '?' + Object.keys(q).map((k) => k + '=' + encodeURIComponent(q[k])).join('&');
+  Logger.log('아래 주소를 브라우저에서 열어 로그인하세요 (15분 안에):');
+  Logger.log(url);
+}
+
+function tokenRequest_(params) {
+  const m = authMeta_();
+  params.client_id = prop_('MCP_CLIENT_ID');
+  if (prop_('MCP_CLIENT_SECRET')) params.client_secret = prop_('MCP_CLIENT_SECRET');
+  params.resource = MCP_RESOURCE;
+  const r = UrlFetchApp.fetch(m.token, { method: 'post', payload: params, muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() !== 200) throw new Error('토큰 발급 실패 HTTP ' + r.getResponseCode() + ' ' + (j.error_description || j.error || ''));
+  if (j.refresh_token) setProp_('MCP_REFRESH_TOKEN', j.refresh_token);
+  CacheService.getScriptCache().put('mcp_at', j.access_token, Math.max(60, Math.min(21600, (j.expires_in || 300) - 30)));
+  return j;
+}
+
+function mcpAuthCallback(req) {
+  try {
+    const verifier = CacheService.getScriptCache().get('mcp_pkce');
+    if (!verifier) throw new Error('로그인 시간이 지났습니다. connectMcp 를 다시 실행하세요.');
+    const j = tokenRequest_({ grant_type: 'authorization_code', code: req.parameter.code, redirect_uri: cbUrl_(), code_verifier: verifier });
+    setProp_('CMS_MCP_URL', MCP_RESOURCE);
+    return HtmlService.createHtmlOutput('<h2>연결 완료</h2><p>이 창을 닫고 편집기에서 testCms 를 실행해 보세요.' +
+      (j.refresh_token ? '' : '<br>(주의: 로그인 유지 토큰을 받지 못해 잠시 뒤 다시 로그인이 필요할 수 있습니다.)') + '</p>');
+  } catch (e) {
+    return HtmlService.createHtmlOutput('<h2>연결 실패</h2><p>' + String(e).replace(/</g, '&lt;') + '</p>');
+  }
+}
+
+function mcpAccessToken_() {
+  const at = CacheService.getScriptCache().get('mcp_at');
+  if (at) return at;
+  const rt = prop_('MCP_REFRESH_TOKEN');
+  if (!rt) return '';
+  return tokenRequest_({ grant_type: 'refresh_token', refresh_token: rt }).access_token;
 }
 
 function cachedCms_() {
