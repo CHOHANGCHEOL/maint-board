@@ -29,7 +29,9 @@
 ## 수정 기능 (Apps Script)
 - `apps_script/Code.gs`를 Google 스프레드시트의 Apps Script에 붙여 웹 앱으로 배포한 주소를 `config.json`의 `api_url`에 넣는다.
 - 페이지는 그 주소로 상태값 변경·차량 삭제/복원·단가 수정을 저장하고, 열 때마다 최신 값을 읽는다.
-- CMS 접속 정보는 페이지에도 Apps Script에도 넣지 않는다.
+- 페이지의 [새로고침]은 Apps Script에 `?refresh=1`로 요청하고, Apps Script가 CMS DB를 JDBC로 직접 조회해 돌려준다(30초 안 재요청은 직전 결과).
+  CMS 접속 정보는 페이지에 넣지 않고 Apps Script **스크립트 속성**(CMS_JDBC_URL / CMS_DB_USER / CMS_DB_PASS)에만 둔다. 읽기 전용 계정을 쓸 것.
+  편집기에서 `testCms`를 실행해 접속을 확인한 뒤, 배포 관리 → 기존 배포 수정 → 새 버전으로 배포(주소 유지).
 
 ## 주의
 - data/ 폴더는 커밋하지 않는다(.gitignore). 개인 고객명이 마스킹 전 상태로 들어 있다.

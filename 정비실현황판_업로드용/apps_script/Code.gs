@@ -2,7 +2,12 @@
  * 정비실 현황판 — 수정 내용 저장소 (Google Apps Script 웹 앱)
  *
  * 저장하는 것: 매물 미등록 차량 상태값, 숨긴(삭제) 차량, 부품·공임 단가, 변경 기록
- * 저장하지 않는 것: CMS 접속 정보 (CMS 데이터는 GitHub 예약 작업이 따로 갱신)
+ * CMS 실시간 조회: 페이지의 [새로고침]을 누르면 CMS DB(읽기 전용 계정)를 직접 조회해 돌려준다.
+ *   접속 정보는 코드가 아니라 스크립트 속성에 둔다 (프로젝트 설정 → 스크립트 속성):
+ *     CMS_JDBC_URL  예) jdbc:mysql://DB주소:3306/DB이름?useUnicode=true&characterEncoding=UTF-8
+ *     CMS_DB_USER   읽기 전용 계정
+ *     CMS_DB_PASS   비밀번호
+ *   속성이 없으면 실시간 조회 없이 기존처럼 동작한다(매시 자동 갱신 값만 보임).
  *
  * 설치: README의 "Apps Script 배포" 순서를 따르세요.
  */
@@ -81,8 +86,92 @@ function all_() {
   };
 }
 
-function doGet() {
-  return out_(all_());
+
+// ───── CMS 실시간 조회 ─────
+const CMS_QUERIES = {
+  "prep_list": "SELECT c.start_date AS ship_date, CASE c.contract_sts WHEN '00' THEN '가계약' WHEN '10' THEN '출고가능' WHEN '20' THEN '출고확인' WHEN '30' THEN '출고준비완료' WHEN '70' THEN '출고완료' END AS status, cl.cus_name AS client, COALESCE(mo.model_name, mo2.model_name, '미지정') AS model, CASE WHEN c.contract_type='EXTENSION' THEN '연장' WHEN cd.is_used='Y' THEN '중고' ELSE '신차' END AS kind, COALESCE(cd.plate_number,'') AS plate, COALESCE((SELECT GROUP_CONCAT(sm.div_value SEPARATOR ', ') FROM tb_contract_material cm JOIN tb_sub_material sm ON sm.idx=cm.material_idx WHERE cm.contract_detail_idx=cd.idx AND sm.div_code='01'),'') AS box, COALESCE((SELECT GROUP_CONCAT(sm.div_value SEPARATOR ', ') FROM tb_contract_material cm JOIN tb_sub_material sm ON sm.idx=cm.material_idx WHERE cm.contract_detail_idx=cd.idx AND sm.div_code='07'),'') AS crossbar, COALESCE((SELECT GROUP_CONCAT(sm.div_value SEPARATOR ', ') FROM tb_contract_material cm JOIN tb_sub_material sm ON sm.idx=cm.material_idx WHERE cm.contract_detail_idx=cd.idx AND sm.div_code IN ('02','04','05','06')),'') AS etc_parts, cd.idx AS detail_id FROM tb_contract c JOIN tb_contract_detail cd ON cd.contract_idx=c.idx JOIN tb_client cl ON cl.idx=c.cus_idx LEFT JOIN tb_chassis ch ON ch.idx=cd.chassis_idx LEFT JOIN tb_trim t ON t.trim_code=ch.trim_code LEFT JOIN tb_model mo ON mo.model_code=t.model_code LEFT JOIN tb_price pr ON pr.idx=cd.product_idx LEFT JOIN tb_trim t2 ON t2.trim_code=pr.trim_code LEFT JOIN tb_model mo2 ON mo2.model_code=t2.model_code WHERE c.start_date BETWEEN DATE_FORMAT(CURDATE(),'%Y-%m-%d') AND DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 7 DAY),'%Y-%m-%d') AND c.contract_sts IN ('00','10','20','30','70') AND c.contract_type NOT IN ('TRANSFER','TRANSFERED') ORDER BY c.start_date, model LIMIT 200",
+  "prep_parts": "SELECT COALESCE(cc.code_name,'기타') AS gubun, sm.div_value AS item, SUM(cm.quantity) AS qty FROM tb_contract c JOIN tb_contract_detail cd ON cd.contract_idx=c.idx JOIN tb_contract_material cm ON cm.contract_detail_idx=cd.idx JOIN tb_sub_material sm ON sm.idx=cm.material_idx LEFT JOIN tb_code cc ON cc.group_code='SUB_MATERIAL_CODE' AND cc.code_value=sm.div_code WHERE c.start_date BETWEEN DATE_FORMAT(CURDATE(),'%Y-%m-%d') AND DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 7 DAY),'%Y-%m-%d') AND c.contract_sts IN ('00','10','20','30') AND c.contract_type NOT IN ('TRANSFER','TRANSFERED') AND sm.div_code IN ('01','02','04','05','06','07') GROUP BY gubun, sm.div_code, sm.div_value ORDER BY sm.div_code, qty DESC LIMIT 200",
+  "relist": "SELECT p.post_no, CASE p.status WHEN 'AVAILABLE' THEN '재리스 대기' WHEN 'PENDING' THEN '출고 예정' END AS status, p.trim_name, p.plate_number AS plate, p.mileage, p.delivery_box_label AS box, p.key_info, p.maintenance_history AS maintenance, p.exterior_condition AS exterior, p.start_date AS ship_date FROM tb_lease_remain_post p WHERE p.status IN ('AVAILABLE','PENDING') ORDER BY p.status, p.in_dtm DESC LIMIT 200",
+  "materials": "SELECT COALESCE(cc.code_name,'기타') AS gubun, sm.div_value AS item, sm.inventory AS cms_stock, (SELECT COALESCE(SUM(cm.quantity),0) FROM tb_contract_material cm JOIN tb_contract_detail cd ON cd.idx=cm.contract_detail_idx JOIN tb_contract c ON c.idx=cd.contract_idx WHERE cm.material_idx=sm.idx AND c.contract_sts='70' AND c.start_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 30 DAY),'%Y-%m-%d')) AS used30 FROM tb_sub_material sm LEFT JOIN tb_code cc ON cc.group_code='SUB_MATERIAL_CODE' AND cc.code_value=sm.div_code WHERE sm.use_yn='Y' AND sm.div_code IN ('01','03','04','05','06','07') ORDER BY sm.div_code, used30 DESC LIMIT 200",
+  "trend": "SELECT r.ym AS month, r.total_cnt, COALESCE(m.box_qty,0) AS box_qty, COALESCE(m.crossbar_qty,0) AS crossbar_qty FROM (SELECT LEFT(c.start_date,7) ym, COUNT(DISTINCT cd.idx) total_cnt FROM tb_contract c JOIN tb_contract_detail cd ON cd.contract_idx=c.idx WHERE c.contract_sts='70' AND c.contract_type='NEW' AND cd.is_used='N' AND c.start_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH),'%Y-%m-01') GROUP BY ym) r LEFT JOIN (SELECT LEFT(c.start_date,7) ym, SUM(CASE WHEN sm.div_code='01' THEN cm.quantity ELSE 0 END) box_qty, SUM(CASE WHEN sm.div_code='07' OR sm.div_value LIKE '크로스바%' THEN cm.quantity ELSE 0 END) crossbar_qty FROM tb_contract c JOIN tb_contract_detail cd ON cd.contract_idx=c.idx JOIN tb_contract_material cm ON cm.contract_detail_idx=cd.idx JOIN tb_sub_material sm ON sm.idx=cm.material_idx WHERE c.contract_sts='70' AND c.contract_type='NEW' AND cd.is_used='N' AND c.start_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH),'%Y-%m-01') GROUP BY ym) m ON m.ym=r.ym ORDER BY r.ym",
+  "returns_unreg": "SELECT DATE_FORMAT(COALESCE((SELECT MAX(s.in_dtm) FROM tb_contract_cancel_snapshot s WHERE s.contract_detail_idx=cd.idx), cd.up_dtm),'%Y-%m-%d') AS return_date, COALESCE((SELECT MAX(s.apply_date) FROM tb_contract_cancel_snapshot s WHERE s.contract_detail_idx=cd.idx), cd.contract_end_date) AS apply_date, cl.cus_name AS client, cd.plate_number AS plate, RIGHT(ch.chassis_number,6) AS chassis6, COALESCE(mo.model_name,'미지정') AS model, p.mileage, i.insu_end_date AS insu_end, CASE WHEN p.status='AVAILABLE' THEN '재리스 대기' WHEN p.status='PENDING' THEN '출고 예정' WHEN p.status='COMPLETED' THEN '재출고 완료' WHEN EXISTS (SELECT 1 FROM tb_contract_detail cd2 JOIN tb_contract c2 ON c2.idx=cd2.contract_idx WHERE cd2.chassis_idx=cd.chassis_idx AND cd2.idx>cd.idx AND c2.contract_sts NOT IN ('90','91','92')) THEN '재출고 완료' ELSE '미등록' END AS relist_status, cd.idx AS detail_id FROM tb_contract_detail cd JOIN tb_contract c ON c.idx=cd.contract_idx JOIN tb_client cl ON cl.idx=c.cus_idx JOIN tb_price pr ON pr.idx=cd.product_idx LEFT JOIN tb_chassis ch ON ch.idx=cd.chassis_idx LEFT JOIN tb_trim t ON t.trim_code=ch.trim_code LEFT JOIN tb_model mo ON mo.model_code=t.model_code LEFT JOIN tb_insurance i ON i.idx=cd.insurance_idx LEFT JOIN tb_lease_remain_post p ON p.contract_detail_idx=cd.idx WHERE cd.status='EXPIRE' AND pr.product_div='02' AND c.contract_type<>'EXTENSION' AND COALESCE(cd.is_extended,'')<>'Y' AND p.idx IS NULL AND NOT EXISTS (SELECT 1 FROM tb_contract_detail cd2 JOIN tb_contract c2 ON c2.idx=cd2.contract_idx WHERE cd2.chassis_idx=cd.chassis_idx AND cd2.idx>cd.idx AND c2.contract_sts NOT IN ('90','91','92')) ORDER BY return_date LIMIT 200",
+  "returns": "SELECT DATE_FORMAT(COALESCE((SELECT MAX(s.in_dtm) FROM tb_contract_cancel_snapshot s WHERE s.contract_detail_idx=cd.idx), cd.up_dtm),'%Y-%m-%d') AS return_date, COALESCE((SELECT MAX(s.apply_date) FROM tb_contract_cancel_snapshot s WHERE s.contract_detail_idx=cd.idx), cd.contract_end_date) AS apply_date, cl.cus_name AS client, cd.plate_number AS plate, RIGHT(ch.chassis_number,6) AS chassis6, COALESCE(mo.model_name,'미지정') AS model, p.mileage, i.insu_end_date AS insu_end, CASE WHEN p.status='AVAILABLE' THEN '재리스 대기' WHEN p.status='PENDING' THEN '출고 예정' WHEN p.status='COMPLETED' THEN '재출고 완료' WHEN EXISTS (SELECT 1 FROM tb_contract_detail cd2 JOIN tb_contract c2 ON c2.idx=cd2.contract_idx WHERE cd2.chassis_idx=cd.chassis_idx AND cd2.idx>cd.idx AND c2.contract_sts NOT IN ('90','91','92')) THEN '재출고 완료' ELSE '미등록' END AS relist_status, cd.idx AS detail_id FROM tb_contract_detail cd JOIN tb_contract c ON c.idx=cd.contract_idx JOIN tb_client cl ON cl.idx=c.cus_idx JOIN tb_price pr ON pr.idx=cd.product_idx LEFT JOIN tb_chassis ch ON ch.idx=cd.chassis_idx LEFT JOIN tb_trim t ON t.trim_code=ch.trim_code LEFT JOIN tb_model mo ON mo.model_code=t.model_code LEFT JOIN tb_insurance i ON i.idx=cd.insurance_idx LEFT JOIN tb_lease_remain_post p ON p.contract_detail_idx=cd.idx WHERE cd.status='EXPIRE' AND pr.product_div='02' AND c.contract_type<>'EXTENSION' AND COALESCE(cd.is_extended,'')<>'Y' AND p.status IN ('AVAILABLE','PENDING') ORDER BY return_date DESC LIMIT 200",
+  "ret_summary": "SELECT CASE WHEN p.status='AVAILABLE' THEN '재리스 대기' WHEN p.status='PENDING' THEN '출고 예정' WHEN p.status='COMPLETED' THEN '재출고 완료' WHEN EXISTS (SELECT 1 FROM tb_contract_detail cd2 JOIN tb_contract c2 ON c2.idx=cd2.contract_idx WHERE cd2.chassis_idx=cd.chassis_idx AND cd2.idx>cd.idx AND c2.contract_sts NOT IN ('90','91','92')) THEN '재출고 완료' ELSE '미등록' END AS relist_status, COUNT(DISTINCT cd.idx) AS cnt FROM tb_contract_detail cd JOIN tb_contract c ON c.idx=cd.contract_idx JOIN tb_client cl ON cl.idx=c.cus_idx JOIN tb_price pr ON pr.idx=cd.product_idx LEFT JOIN tb_chassis ch ON ch.idx=cd.chassis_idx LEFT JOIN tb_trim t ON t.trim_code=ch.trim_code LEFT JOIN tb_model mo ON mo.model_code=t.model_code LEFT JOIN tb_insurance i ON i.idx=cd.insurance_idx LEFT JOIN tb_lease_remain_post p ON p.contract_detail_idx=cd.idx WHERE cd.status='EXPIRE' AND pr.product_div='02' AND c.contract_type<>'EXTENSION' AND COALESCE(cd.is_extended,'')<>'Y' AND COALESCE((SELECT MAX(s.in_dtm) FROM tb_contract_cancel_snapshot s WHERE s.contract_detail_idx=cd.idx), cd.up_dtm) >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) GROUP BY relist_status",
+  "ret_model": "SELECT COALESCE(mo.model_name,'미지정') AS model, COUNT(DISTINCT cd.idx) AS cnt FROM tb_contract_detail cd JOIN tb_contract c ON c.idx=cd.contract_idx JOIN tb_client cl ON cl.idx=c.cus_idx JOIN tb_price pr ON pr.idx=cd.product_idx LEFT JOIN tb_chassis ch ON ch.idx=cd.chassis_idx LEFT JOIN tb_trim t ON t.trim_code=ch.trim_code LEFT JOIN tb_model mo ON mo.model_code=t.model_code LEFT JOIN tb_insurance i ON i.idx=cd.insurance_idx LEFT JOIN tb_lease_remain_post p ON p.contract_detail_idx=cd.idx WHERE cd.status='EXPIRE' AND pr.product_div='02' AND c.contract_type<>'EXTENSION' AND COALESCE(cd.is_extended,'')<>'Y' AND COALESCE((SELECT MAX(s.in_dtm) FROM tb_contract_cancel_snapshot s WHERE s.contract_detail_idx=cd.idx), cd.up_dtm) >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) GROUP BY model ORDER BY cnt DESC LIMIT 200",
+  "boxes_m": "SELECT LEFT(c.start_date,7) AS month, sm.div_value AS item, SUM(cm.quantity) AS qty FROM tb_contract c JOIN tb_contract_detail cd ON cd.contract_idx=c.idx JOIN tb_contract_material cm ON cm.contract_detail_idx=cd.idx JOIN tb_sub_material sm ON sm.idx=cm.material_idx WHERE c.contract_sts='70' AND c.contract_type='NEW' AND cd.is_used='N' AND c.start_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH),'%Y-%m-01') AND sm.div_code='01' GROUP BY month, sm.div_value ORDER BY month, qty DESC LIMIT 200",
+  "crossbars_m": "SELECT LEFT(c.start_date,7) AS month, sm.div_value AS item, SUM(cm.quantity) AS qty FROM tb_contract c JOIN tb_contract_detail cd ON cd.contract_idx=c.idx JOIN tb_contract_material cm ON cm.contract_detail_idx=cd.idx JOIN tb_sub_material sm ON sm.idx=cm.material_idx WHERE c.contract_sts='70' AND c.contract_type='NEW' AND cd.is_used='N' AND c.start_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH),'%Y-%m-01') AND (sm.div_code='07' OR sm.div_value LIKE '크로스바%') GROUP BY month, sm.div_value ORDER BY month, qty DESC LIMIT 200"
+};
+const CMS_MIN_GAP_SEC = 30; // 이 시간 안의 재요청은 직전 결과를 돌려준다(DB 보호)
+const NUM_TYPES = [-7, -6, -5, 2, 3, 4, 5, 6, 7, 8];
+
+function cmsConn_() {
+  const p = PropertiesService.getScriptProperties();
+  const url = p.getProperty('CMS_JDBC_URL');
+  if (!url) return null;
+  return Jdbc.getConnection(url, p.getProperty('CMS_DB_USER') || '', p.getProperty('CMS_DB_PASS') || '');
+}
+
+function query_(conn, sql) {
+  const st = conn.createStatement();
+  st.setQueryTimeout(25);
+  const rs = st.executeQuery(sql);
+  const md = rs.getMetaData();
+  const n = md.getColumnCount();
+  const cols = [];
+  for (let i = 1; i <= n; i++) cols.push({ name: md.getColumnLabel(i), num: NUM_TYPES.indexOf(md.getColumnType(i)) >= 0 });
+  const rows = [];
+  while (rs.next()) {
+    const o = {};
+    cols.forEach((c, i) => {
+      const v = rs.getString(i + 1);
+      o[c.name] = v === null ? null : (c.num ? Number(v) : v);
+    });
+    rows.push(o);
+  }
+  rs.close(); st.close();
+  return rows;
+}
+
+function cachedCms_() {
+  const s = CacheService.getScriptCache().get('cms');
+  return s ? JSON.parse(s) : null;
+}
+
+function fetchCms_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const prev = cachedCms_();
+    if (prev && Date.now() - prev.ts < CMS_MIN_GAP_SEC * 1000) return prev;
+    const conn = cmsConn_();
+    if (!conn) throw new Error('CMS 접속 정보(스크립트 속성)가 설정되지 않음');
+    const data = {};
+    try {
+      Object.keys(CMS_QUERIES).forEach((k) => { data[k] = query_(conn, CMS_QUERIES[k]); });
+    } finally { conn.close(); }
+    const cms = { ts: Date.now(), updated: now_(), data: data };
+    try { CacheService.getScriptCache().put('cms', JSON.stringify(cms), 21600); } catch (e) { /* 100KB 초과 시 캐시 생략 */ }
+    return cms;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doGet(e) {
+  const res = all_();
+  if (e && e.parameter && e.parameter.refresh) {
+    try { res.cms = fetchCms_(); res.refresh = { ok: true }; }
+    catch (err) { res.cms = cachedCms_(); res.refresh = { ok: false, error: String(err) }; }
+  } else {
+    res.cms = cachedCms_();
+  }
+  return out_(res);
+}
+
+// 스크립트 편집기에서 한 번 실행해 접속을 시험한다(로그에 데이터셋별 행 수 출력).
+function testCms() {
+  const c = fetchCms_();
+  Logger.log(Object.keys(c.data).map((k) => k + ':' + c.data[k].length).join(', '));
 }
 
 function doPost(e) {
