@@ -322,6 +322,17 @@ function mcpAccessToken_() {
   return tokenRequest_({ grant_type: 'refresh_token', refresh_token: rt }).access_token;
 }
 
+// 편집기에서 실행: 로그인 정보가 어떤 계정·어떤 앱으로 발급됐는지 보여 준다(토큰 자체는 출력하지 않음).
+function whoAmI() {
+  const at = mcpAccessToken_();
+  if (!at) { Logger.log('로그인 정보 없음: connectMcp 부터 실행하세요.'); return; }
+  const part = at.split('.')[1] || '';
+  const c = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(part + '==='.slice((part.length + 3) % 4))).getDataAsString());
+  ['preferred_username', 'email', 'name', 'sub', 'azp', 'aud', 'scope', 'realm_access']
+    .forEach((k) => Logger.log(k + ': ' + JSON.stringify(c[k])));
+  Logger.log('만료: ' + new Date((c.exp || 0) * 1000));
+}
+
 function cachedCms_() {
   const s = CacheService.getScriptCache().get('cms');
   return s ? JSON.parse(s) : null;
