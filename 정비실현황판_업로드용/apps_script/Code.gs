@@ -21,6 +21,7 @@ const SHEETS = {
   status: ['id', 'plate', 'status', 'updated_at'],
   hidden: ['detail_id', 'plate', 'client', 'model', 'hidden_at'],
   price: ['id', 'model', 'part', 'price', 'labor', 'sort', 'updated_at'],
+  estimate: ['id', 'detail_id', 'plate', 'model', 'client', 'total', 'items', 'writer', 'memo', 'detail', 'created_at', 'updated_at'],
   log: ['time', 'action', 'detail'],
 };
 const STATUS_VALUES = ['입고예정', '작업대기', '작업중'];
@@ -36,33 +37,46 @@ function sheet_(name) {
   return sh;
 }
 
+// 시트의 실제 머리글을 읽는다. 필요한 열이 없으면 오른쪽에 덧붙인다(예전 시트와도 호환).
+function head_(sh, name) {
+  const lastCol = sh.getLastColumn();
+  let head = lastCol ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+  while (head.length && head[head.length - 1] === '') head.pop();
+  const miss = SHEETS[name].filter((h) => head.indexOf(h) < 0);
+  if (miss.length) { sh.getRange(1, head.length + 1, 1, miss.length).setValues([miss]); head = head.concat(miss); }
+  return head;
+}
+
 function rows_(name) {
   const sh = sheet_(name);
+  const head = head_(sh, name);
   const last = sh.getLastRow();
   if (last < 2) return [];
-  const head = SHEETS[name];
   return sh.getRange(2, 1, last - 1, head.length).getValues().map((r) => {
     const o = {};
-    head.forEach((h, i) => { o[h] = r[i] instanceof Date ? Utilities.formatDate(r[i], 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : r[i]; });
+    head.forEach((h, i) => { if (h) o[h] = r[i] instanceof Date ? Utilities.formatDate(r[i], 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : r[i]; });
     return o;
   });
 }
 
 function findRow_(name, key, value) {
   const sh = sheet_(name);
+  const head = head_(sh, name);
   const last = sh.getLastRow();
   if (last < 2) return -1;
-  const col = SHEETS[name].indexOf(key) + 1;
+  const col = head.indexOf(key) + 1;
   const vals = sh.getRange(2, col, last - 1, 1).getValues();
   for (let i = 0; i < vals.length; i++) if (String(vals[i][0]) === String(value)) return i + 2;
   return -1;
 }
 
+// 있는 줄은 주어진 칸만 바꾸고 나머지는 그대로 둔다.
 function upsert_(name, key, obj) {
   const sh = sheet_(name);
-  const head = SHEETS[name];
-  const row = head.map((h) => (obj[h] === undefined || obj[h] === null ? '' : obj[h]));
+  const head = head_(sh, name);
   const at = findRow_(name, key, obj[key]);
+  const cur = at > 0 ? sh.getRange(at, 1, 1, head.length).getValues()[0] : head.map(() => '');
+  const row = head.map((h, i) => (obj[h] === undefined || obj[h] === null ? cur[i] : obj[h]));
   if (at > 0) sh.getRange(at, 1, 1, head.length).setValues([row]);
   else sh.appendRow(row);
 }
@@ -87,7 +101,8 @@ function all_() {
     ok: true,
     status: rows_('status').map((r) => ({ id: String(r.id), status: r.status, plate: r.plate, updated_at: r.updated_at })),
     hidden: rows_('hidden').map((r) => ({ ...r, detail_id: String(r.detail_id) })),
-    price: rows_('price').map((r) => ({ ...r, price: r.price === '' ? null : Number(r.price), labor: r.labor === '' ? null : Number(r.labor), sort: Number(r.sort) || 0 })),
+    price: rows_('price').map((r) => ({ ...r, id: String(r.id), price: r.price === '' ? null : Number(r.price), labor: r.labor === '' ? null : Number(r.labor), sort: Number(r.sort) || 0 })),
+    estimate: rows_('estimate').filter((r) => r.id !== '' && r.id != null).map((r) => ({ ...r, id: String(r.id), detail_id: String(r.detail_id), total: Number(r.total) || 0 })),
   };
 }
 
@@ -400,6 +415,7 @@ function doPost(e) {
   try {
     const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const t = now_();
+    const extra = {};
     switch (b.action) {
       case 'status': {
         if (STATUS_VALUES.indexOf(b.status) < 0) return out_({ ok: false, error: '허용되지 않는 상태값' });
@@ -442,10 +458,44 @@ function doPost(e) {
         log_('초기값 채움', { price: (b.price || []).length });
         break;
       }
+      case 'estimate': {
+        const total = Math.round(Number(b.total) || 0);
+        if (!(total > 0)) return out_({ ok: false, error: '견적 금액이 없습니다' });
+        let id = String(b.id || '');
+        const exists = id !== '' && findRow_('estimate', 'id', id) > 0;
+        if (!exists) id = 'E' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+        const rec = { id: id, detail_id: String(b.detail_id || ''), plate: b.plate || '', model: b.model || '', client: b.client || '', total: total,
+          items: String(b.items || '').slice(0, 1000), writer: String(b.writer || '').slice(0, 50), memo: String(b.memo || '').slice(0, 500),
+          detail: String(b.detail || '').slice(0, 5000), updated_at: t };
+        if (!exists) rec.created_at = t;
+        upsert_('estimate', 'id', rec);
+        extra.saved_id = id;
+        log_(exists ? '견적 수정' : '견적 저장', { id: id, plate: rec.plate, total: total });
+        break;
+      }
+      case 'del_estimate': {
+        remove_('estimate', 'id', String(b.id));
+        log_('견적 삭제', { id: b.id });
+        break;
+      }
+      case 'add_price': {
+        const model = String(b.model || '').trim(), part = String(b.part || '').trim();
+        if (!model || !part) return out_({ ok: false, error: '차종과 부품명을 입력하세요' });
+        const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? '' : Math.round(Number(v)));
+        const sort = rows_('price').reduce((m, r) => Math.max(m, Number(r.sort) || 0), 0) + 1;
+        upsert_('price', 'id', { id: 'P' + Date.now(), model: model, part: part, price: num(b.price), labor: num(b.labor), sort: sort, updated_at: t });
+        log_('단가 추가', { model: model, part: part });
+        break;
+      }
+      case 'del_price': {
+        remove_('price', 'id', String(b.id));
+        log_('단가 삭제', { id: b.id });
+        break;
+      }
       default:
         return out_({ ok: false, error: '알 수 없는 요청' });
     }
-    return out_(all_());
+    return out_(Object.assign(all_(), extra));
   } catch (err) {
     return out_({ ok: false, error: String(err) });
   } finally {
