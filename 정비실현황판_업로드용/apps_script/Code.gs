@@ -13,6 +13,9 @@
  *     CMS_JDBC_URL  예) jdbc:mysql://DB주소:3306/DB이름?useUnicode=true&characterEncoding=UTF-8
  *     CMS_DB_USER / CMS_DB_PASS  읽기 전용 계정
  *   아무것도 없으면 실시간 조회 없이 기존처럼 동작한다(매시 자동 갱신 값만 보임).
+ * 견적서 메일 보내기: 페이지의 [메일 보내기]가 보낸 견적 내용으로 PDF를 만들어 이 계정의 메일로 보낸다.
+ *   MAIL_ALLOWED_DOMAINS (선택) 받는 사람 도메인 제한. 예) tayota.co.kr,naver.com  — 비워 두면 제한 없음
+ *   MAIL_DAILY_LIMIT     (선택) 하루 최대 발송 수, 기본 50
  *
  * 설치: README의 "Apps Script 배포" 순서를 따르세요.
  */
@@ -362,6 +365,70 @@ function resetMcp() {
   Logger.log('초기화 완료 (코드 버전 2). 이제 connectMcp 를 실행하세요.');
 }
 
+// ───── 견적서 메일 ─────
+function esc_(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function won_(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
+
+// 페이지가 보낸 값은 글자로만 쓰고(모두 escape), 금액은 여기서 다시 계산한다.
+function estHtml_(e, note) {
+  const items = (Array.isArray(e.items) ? e.items : []).slice(0, 60).map((r) => ({ name: String(r[0] || '').slice(0, 80), qty: Math.max(1, Math.round(Number(r[1]) || 1)), price: Math.round(Number(r[2]) || 0), labor: Math.round(Number(r[3]) || 0) }));
+  const extra = (Array.isArray(e.extra) ? e.extra : []).slice(0, 20).map((r) => ({ name: String(r[0] || '기타').slice(0, 80), amt: Math.round(Number(r[1]) || 0) }));
+  let sp = 0, sl = 0, sx = 0;
+  items.forEach((r) => { sp += r.price * r.qty; sl += r.labor * r.qty; });
+  extra.forEach((r) => { sx += r.amt; });
+  const total = sp + sl + sx;
+  const td = 'padding:9px 8px;border-bottom:1px solid #ECEDF0;font-size:13px';
+  const tdn = td + ';text-align:right;white-space:nowrap';
+  const th = 'padding:8px;border-bottom:1px solid #14161B;font-size:11px;color:#6B6F7A;text-align:left';
+  let n = 0;
+  const rows = items.map((r) => '<tr><td style="' + td + ';color:#9A9EA8">' + (++n) + '</td><td style="' + td + '">' + esc_(r.name) + '</td><td style="' + tdn + '">' + r.qty + '</td><td style="' + tdn + '">' + won_(r.price * r.qty) + '</td><td style="' + tdn + '">' + won_(r.labor * r.qty) + '</td><td style="' + tdn + ';font-weight:bold">' + won_((r.price + r.labor) * r.qty) + '</td></tr>').join('') +
+    extra.map((r) => '<tr><td style="' + td + ';color:#9A9EA8">' + (++n) + '</td><td style="' + td + '" colspan="4">' + esc_(r.name) + '</td><td style="' + tdn + ';font-weight:bold">' + won_(r.amt) + '</td></tr>').join('');
+  const kv = (k, v) => '<td style="padding:6px 12px 6px 0;vertical-align:top"><div style="font-size:11px;color:#6B6F7A">' + k + '</div><div style="font-size:13px;font-weight:bold">' + esc_(v || '—') + '</div></td>';
+  const sum = (k, v) => '<tr><td style="padding:4px 0;font-size:13px;color:#4B4F59">' + k + '</td><td style="padding:4px 0;font-size:13px;text-align:right">' + won_(v) + '</td></tr>';
+  const doc = '<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,sans-serif;color:#14161B;max-width:720px">' +
+    '<table style="width:100%;border-collapse:collapse;border-bottom:2px solid #14161B"><tr><td style="padding:0 0 14px"><div style="font-size:24px;font-weight:bold">수리 견적서</div><div style="font-size:13px;color:#6B6F7A;margin-top:4px">' + esc_(e.plate) + ' · ' + esc_(e.model) + '</div></td>' +
+    '<td style="padding:0 0 14px;text-align:right;vertical-align:bottom;font-size:13px"><span style="color:#6B6F7A">견적일</span>&nbsp;&nbsp;<b>' + esc_(e.date) + '</b></td></tr></table>' +
+    '<table style="width:100%;border-collapse:collapse;margin:12px 0;border-bottom:1px solid #E6E7EB"><tr>' + kv('차량번호', e.plate) + kv('차종', e.model) + kv('업체명', e.client) + '</tr><tr>' + kv('차대번호(끝 6자리)', e.chassis6) + kv('해지일', e.apply_date) + '<td></td></tr></table>' +
+    '<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th style="' + th + '">#</th><th style="' + th + '">항목</th><th style="' + th + ';text-align:right">수량</th><th style="' + th + ';text-align:right">부품가</th><th style="' + th + ';text-align:right">공임</th><th style="' + th + ';text-align:right">금액</th></tr>' + rows + '</table>' +
+    '<table style="width:320px;margin:12px 0 0 auto;border-collapse:collapse">' + sum('부품 합계', sp) + sum('공임 합계', sl) + (sx ? sum('기타 합계', sx) : '') +
+    '<tr><td colspan="2" style="padding-top:8px"><div style="background:#EEF2FF;border-radius:10px;padding:12px 14px"><table style="width:100%;border-collapse:collapse"><tr><td style="font-size:12px;font-weight:bold;color:#2F5BFF">총 견적 금액 (부가세 포함)</td><td style="font-size:20px;font-weight:bold;color:#2F5BFF;text-align:right;white-space:nowrap">' + won_(total) + '</td></tr></table></div></td></tr></table>' +
+    (e.memo ? '<div style="margin-top:18px"><div style="font-size:11px;color:#6B6F7A;font-weight:bold">비고</div><div style="font-size:13px;white-space:pre-wrap;border:1px solid #E6E7EB;border-radius:8px;padding:10px;margin-top:4px">' + esc_(String(e.memo).slice(0, 500)) + '</div></div>' : '') +
+    '<p style="font-size:11px;color:#9A9EA8;margin-top:16px;line-height:1.6">부품가·공임은 소비자가 기준(부가세 포함)이며, 공임은 혼다/야마하 기준 시간당 125cc 이하 46,200원, 125cc 초과 64,900원입니다. 실제 수리 시 금액이 달라질 수 있습니다.</p></div>';
+  const body = '<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,sans-serif;color:#14161B">' + (note ? '<p style="font-size:14px;white-space:pre-wrap">' + esc_(String(note).slice(0, 1000)) + '</p>' : '<p style="font-size:14px">수리 견적서를 보내드립니다. 첨부한 PDF를 확인해 주세요.</p>') + '<hr style="border:0;border-top:1px solid #E6E7EB;margin:16px 0">' + doc + '</div>';
+  return { doc: doc, body: body, total: total, count: items.length + extra.length };
+}
+
+function sendEstimate_(b) {
+  const to = String(b.to || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  if (!to.length || to.length > 5) throw new Error('받는 사람은 1~5명이어야 합니다');
+  const re = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+  const bad = to.filter((x) => !re.test(x));
+  if (bad.length) throw new Error('메일 주소 형식 오류: ' + bad.join(', '));
+  const allow = prop_('MAIL_ALLOWED_DOMAINS').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (allow.length) {
+    const out = to.filter((x) => allow.indexOf(x.split('@')[1].toLowerCase()) < 0);
+    if (out.length) throw new Error('허용되지 않은 메일 도메인: ' + out.join(', '));
+  }
+  const p = PropertiesService.getScriptProperties();
+  const key = 'mail_count_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+  const used = Number(p.getProperty(key) || 0), limit = Number(prop_('MAIL_DAILY_LIMIT') || 50);
+  if (used + to.length > limit) throw new Error('오늘 보낼 수 있는 메일 수(' + limit + '통)를 넘었습니다');
+  const e = b.est || {};
+  const h = estHtml_(e, b.note);
+  if (!(h.total > 0)) throw new Error('견적 금액이 없습니다');
+  const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 30);
+  const subject = '[수리 견적서] ' + String(e.plate || '').slice(0, 30) + ' · ' + String(e.model || '').slice(0, 20) + ' · ' + won_(h.total);
+  const opts = { to: to.join(','), subject: subject, htmlBody: h.body, name: '정비실 현황판' };
+  try {
+    const html = '<html><head><meta charset="utf-8"></head><body style="margin:24px">' + h.doc + '</body></html>';
+    opts.attachments = [Utilities.newBlob(html, 'text/html', 'estimate.html').getAs('application/pdf').setName('수리견적서_' + (safe(e.plate) || '차량') + '_' + safe(e.date) + '.pdf')];
+  } catch (err) { /* PDF 변환이 안 되면 본문만 보낸다(본문에 견적 전체가 들어 있음) */ }
+  MailApp.sendEmail(opts);
+  p.setProperty(key, String(used + to.length));
+  log_('견적 메일', { to: to.join(','), plate: e.plate, total: h.total, pdf: !!opts.attachments });
+  return { pdf: !!opts.attachments };
+}
+
 function cachedCms_() {
   const s = CacheService.getScriptCache().get('cms');
   return s ? JSON.parse(s) : null;
@@ -471,6 +538,10 @@ function doPost(e) {
         upsert_('estimate', 'id', rec);
         extra.saved_id = id;
         log_(exists ? '견적 수정' : '견적 저장', { id: id, plate: rec.plate, total: total });
+        break;
+      }
+      case 'send_estimate': {
+        extra.mail = sendEstimate_(b);
         break;
       }
       case 'del_estimate': {
