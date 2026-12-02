@@ -355,6 +355,15 @@ body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
 .mail-recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mail-recent:empty { display: none; }
 .mail-recent button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+.mail-combo { position: relative; }
+.mail-combo .mail-in { padding-right: 34px; }
+.mail-caret { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 13px; }
+.mail-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; max-height: 240px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 24px rgba(0,0,0,.14); padding: 4px; }
+.mail-opt { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.mail-opt b { font-size: 14px; font-weight: 700; }
+.mail-opt span { font-size: 12px; color: var(--muted); }
+.mail-opt.hi, .mail-opt:hover { background: #EEF2FF; }
+.mail-none { padding: 10px; font-size: 13px; color: var(--muted); }
 .mail-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mail-chips:empty { display: none; }
 .mail-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 4px 4px 4px 10px; border-radius: 999px; background: #EEF2FF; color: #2F5BFF; font-weight: 600; }
@@ -456,7 +465,7 @@ tbody tr { animation: mbFade .3s ease both; }
 
 <div class="overlay" id="estLog" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="elT"><h3 id="elT">견적 기록</h3><p>수정을 누르면 견적서가 그 내용으로 열리고, 저장하면 그 견적이 바뀝니다. 삭제하면 바로 이전 견적이 목록에 표시되며, 삭제 내용은 시트 log 탭에 남습니다.</p><table><thead><tr><th>견적일</th><th class="n">금액</th><th>항목</th><th></th></tr></thead><tbody id="elRows"></tbody></table><div class="acts"><button class="btn close" id="elClose">닫기</button></div></div></div>
 <div class="overlay" id="mailBox" hidden style="z-index:80"><div class="modal mail-modal" role="dialog" aria-modal="true" aria-labelledby="mailT"><h3 id="mailT">견적서 메일 보내기</h3><p id="mailInfo"></p>
-<label class="mail-l" for="mailPick">받는 사람</label><select id="mailPick" class="mail-in"></select>
+<label class="mail-l" for="mailPick">받는 사람</label><div class="mail-combo"><input type="text" id="mailPick" class="mail-in" placeholder="이름·직급·메일로 검색하거나 눌러서 선택" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="mailList"><span class="mail-caret" aria-hidden="true">▾</span><div class="mail-list" id="mailList" role="listbox" hidden></div></div>
 <div class="mail-chips" id="mailChips"></div>
 <label class="mail-l" for="mailNote">전할 말 (선택)</label><textarea id="mailNote" class="mail-in" rows="3" placeholder="예) 수리 견적 보내드립니다. 확인 부탁드립니다."></textarea>
 <p class="mail-err" id="mailErr"></p>
@@ -836,11 +845,28 @@ $('estPrint').addEventListener('click', () => {
 /* 견적서 메일 보내기: 웍스 직원(in-flow.co.kr) 중에서 골라 보낸다. 견적을 저장한 뒤 Apps Script가 PDF로 만들어 발송 */
 let MAILTO = [];
 const staffLabel = (m) => (m.name || '') + (m.title ? ' ' + m.title : '') + ' (' + m.email + ')';
+let MAILHI = 0;
+function staffMatches() {
+  const q = $('mailPick').value.trim().toLowerCase().replace(/\s+/g, '');
+  return (D.staff || []).filter((m) => m.email && !MAILTO.includes(m.email) && (!q || ((m.name || '') + (m.title || '') + m.email).toLowerCase().replace(/\s+/g, '').includes(q)));
+}
+function renderMailList(show) {
+  const list = $('mailList'), all = D.staff || [];
+  if (!show) { list.hidden = true; $('mailPick').setAttribute('aria-expanded', 'false'); return; }
+  const ms = staffMatches(); if (MAILHI >= ms.length) MAILHI = Math.max(0, ms.length - 1);
+  if (!ms.length) { const e = el('div', 'mail-none', !all.length ? '직원 목록이 비어 있습니다 (시트 staff 탭에 추가)' : MAILTO.length && all.length === MAILTO.length ? '모두 선택했습니다' : '검색 결과가 없습니다'); list.replaceChildren(e); }
+  else list.replaceChildren(...ms.map((m, i) => { const o = el('div', 'mail-opt' + (i === MAILHI ? ' hi' : '')); o.setAttribute('role', 'option');
+    o.append(el('b', '', (m.name || '') + (m.title ? ' ' + m.title : '')), el('span', '', m.email));
+    o.addEventListener('mousedown', (ev) => { ev.preventDefault(); addMailTo(m.email); }); return o; }));
+  list.hidden = false; $('mailPick').setAttribute('aria-expanded', 'true');
+  const hi = list.querySelector('.hi'); if (hi) hi.scrollIntoView({ block: 'nearest' });
+}
+function addMailTo(email) {
+  if (MAILTO.length >= 5) { $('mailErr').textContent = '한 번에 5명까지 보낼 수 있습니다.'; return; }
+  if (!MAILTO.includes(email)) MAILTO.push(email);
+  $('mailErr').textContent = ''; $('mailPick').value = ''; MAILHI = 0; renderMailPick(); renderMailList(true);
+}
 function renderMailPick() {
-  const staff = (D.staff || []).filter((m) => m.email && !MAILTO.includes(m.email));
-  const first = el('option', '', (D.staff || []).length ? (staff.length ? '받는 사람을 선택하세요' : '모두 선택했습니다') : '직원 목록이 비어 있습니다 (시트 staff 탭에 추가)'); first.value = '';
-  $('mailPick').replaceChildren(first, ...staff.map((m) => { const o = el('option', '', staffLabel(m)); o.value = m.email; return o; }));
-  $('mailPick').value = '';
   $('mailChips').replaceChildren(...MAILTO.map((e) => { const m = (D.staff || []).find((x) => x.email === e) || { email: e };
     const c = el('span', 'mail-chip'); c.appendChild(el('span', '', staffLabel(m))); const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', '빼기');
     x.addEventListener('click', () => { MAILTO = MAILTO.filter((v) => v !== e); renderMailPick(); }); c.appendChild(x); return c; }));
@@ -850,14 +876,25 @@ function openMail() {
   if (!(E.total > 0)) { toast('부품이나 금액을 넣은 뒤 보내 주세요.'); return; }
   const c = E.car || {};
   $('mailInfo').textContent = '제목: ' + (c.plate || '') + ' 견적서입니다. · ' + manwon(E.total) + ' 견적서를 PDF로 첨부해 보냅니다.';
-  $('mailErr').textContent = ''; MAILTO = []; renderMailPick();
-  $('mailBox').hidden = false; setTimeout(() => $('mailPick').focus(), 50);
+  $('mailErr').textContent = ''; MAILTO = []; $('mailPick').value = ''; MAILHI = 0; renderMailPick(); renderMailList(false);
+  $('mailBox').hidden = false; 
 }
 function closeMail() { $('mailBox').hidden = true; }
 $('estMail').addEventListener('click', openMail);
 $('mailNo').addEventListener('click', closeMail);
 $('mailBox').addEventListener('click', (e) => { if (e.target === $('mailBox')) closeMail(); });
-$('mailPick').addEventListener('change', () => { const v = $('mailPick').value; if (v && !MAILTO.includes(v)) { if (MAILTO.length >= 5) { $('mailErr').textContent = '한 번에 5명까지 보낼 수 있습니다.'; } else { MAILTO.push(v); $('mailErr').textContent = ''; } } renderMailPick(); });
+$('mailPick').addEventListener('focus', () => renderMailList(true));
+$('mailPick').addEventListener('click', () => renderMailList(true));
+$('mailPick').addEventListener('input', () => { MAILHI = 0; renderMailList(true); });
+$('mailPick').addEventListener('blur', () => setTimeout(() => renderMailList(false), 120));
+$('mailPick').addEventListener('keydown', (e) => {
+  const ms = staffMatches();
+  if (e.key === 'ArrowDown') { e.preventDefault(); MAILHI = Math.min(ms.length - 1, MAILHI + 1); renderMailList(true); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); MAILHI = Math.max(0, MAILHI - 1); renderMailList(true); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (ms[MAILHI]) addMailTo(ms[MAILHI].email); }
+  else if (e.key === 'Escape' && !$('mailList').hidden) { e.stopPropagation(); renderMailList(false); }
+  else if (e.key === 'Backspace' && !$('mailPick').value && MAILTO.length) { MAILTO.pop(); renderMailPick(); renderMailList(true); }
+});
 $('mailGo').addEventListener('click', async () => {
   const to = MAILTO.slice();
   if (!to.length) { $('mailErr').textContent = '받는 사람을 선택하세요.'; return; }
