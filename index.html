@@ -748,16 +748,15 @@ function renderEstLog() {
 function renderPaper() {
   const c = E.car || {}; const P = $('estPaper'); P.replaceChildren();
   const v = (x) => (x == null || x === '' ? '—' : String(x));
-  /* 머리: 제목 + 견적일·작성자 */
+  /* 머리: 제목 + 견적일 */
   const head = el('div', 'ep-head');
   const ht = el('div'); ht.append(el('h1', '', '수리 견적서'), el('p', 'ep-sub', v(c.plate) + ' · ' + v(c.model)));
   const meta = el('div', 'ep-meta');
   const m1 = el('div', 'ep-kv'); m1.append(el('span', '', '견적일'), el('b', '', D.meta.today));
-  const m2 = el('div', 'ep-kv'); m2.appendChild(el('span', '', '작성자')); const wi = el('input', 'inl'); wi.placeholder = '이름'; wi.value = E.writer; wi.addEventListener('input', () => { E.writer = wi.value; }); m2.appendChild(wi);
-  meta.append(m1, m2); head.append(ht, meta); P.appendChild(head);
+  meta.append(m1); head.append(ht, meta); P.appendChild(head);
   /* 차량 정보 */
   const info = el('div', 'ep-info');
-  [['차량번호', c.plate], ['차종', c.model], ['업체명', c.client], ['차대번호(끝 6자리)', c.chassis6], ['해지 적용일', c.apply_date], ['보험만기', c.insu_end]].forEach(([k, x]) => { const d = el('div', 'ep-kv'); d.append(el('span', '', k), el('b', '', v(x))); info.appendChild(d); });
+  [['차량번호', c.plate], ['차종', c.model], ['업체명', c.client], ['차대번호(끝 6자리)', c.chassis6], ['해지일', c.apply_date]].forEach(([k, x]) => { const d = el('div', 'ep-kv'); d.append(el('span', '', k), el('b', '', v(x))); info.appendChild(d); });
   P.appendChild(info);
   /* 항목 표 */
   const t = el('table', 'ep-items'); const g = el('colgroup'); [7, 37, 10, 15, 15, 16].forEach((w) => { const cc = el('col'); cc.style.width = w + '%'; g.appendChild(cc); }); t.appendChild(g);
