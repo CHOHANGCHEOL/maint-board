@@ -432,7 +432,7 @@ function sendEstimate_(b) {
   if (!(h.total > 0)) throw new Error('견적 금액이 없습니다');
   const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 30);
   const subject = (String(e.plate || '').slice(0, 30) || '차량') + ' 견적서입니다.';
-  const opts = { to: to.join(','), subject: subject, htmlBody: h.body, name: '정비실 현황판' };
+  const opts = { to: to.join(','), subject: subject, htmlBody: h.body, name: '정비CELL' };
   try {
     const html = '<html><head><meta charset="utf-8"></head><body style="margin:24px">' + h.doc + '</body></html>';
     opts.attachments = [Utilities.newBlob(html, 'text/html', 'estimate.html').getAs('application/pdf').setName('수리견적서_' + (safe(e.plate) || '차량') + '_' + safe(e.date) + '.pdf')];
