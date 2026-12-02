@@ -355,6 +355,11 @@ body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
 .mail-recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mail-recent:empty { display: none; }
 .mail-recent button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+.mail-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mail-chips:empty { display: none; }
+.mail-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 4px 4px 4px 10px; border-radius: 999px; background: #EEF2FF; color: #2F5BFF; font-weight: 600; }
+.mail-chip button { font: inherit; border: 0; background: transparent; color: inherit; cursor: pointer; width: 22px; height: 22px; border-radius: 50%; line-height: 1; }
+.mail-chip button:hover { background: rgba(47,91,255,.12); }
 .mail-err { color: #C5221F; font-size: 13px; min-height: 18px; margin: 8px 0 0 !important; }
 .btn.mail-go { background: #0E9F6E; border-color: #0E9F6E; color: #fff; }
 .btn.mail-go:disabled { opacity: .6; }
@@ -451,8 +456,8 @@ tbody tr { animation: mbFade .3s ease both; }
 
 <div class="overlay" id="estLog" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="elT"><h3 id="elT">견적 기록</h3><p>수정을 누르면 견적서가 그 내용으로 열리고, 저장하면 그 견적이 바뀝니다. 삭제하면 바로 이전 견적이 목록에 표시되며, 삭제 내용은 시트 log 탭에 남습니다.</p><table><thead><tr><th>견적일</th><th class="n">금액</th><th>항목</th><th></th></tr></thead><tbody id="elRows"></tbody></table><div class="acts"><button class="btn close" id="elClose">닫기</button></div></div></div>
 <div class="overlay" id="mailBox" hidden style="z-index:80"><div class="modal mail-modal" role="dialog" aria-modal="true" aria-labelledby="mailT"><h3 id="mailT">견적서 메일 보내기</h3><p id="mailInfo"></p>
-<label class="mail-l" for="mailTo">받는 사람</label><input type="text" id="mailTo" class="mail-in" placeholder="메일 주소 (여러 명은 쉼표로 구분)" autocomplete="email" inputmode="email">
-<div class="mail-recent" id="mailRecent"></div>
+<label class="mail-l" for="mailPick">받는 사람</label><select id="mailPick" class="mail-in"></select>
+<div class="mail-chips" id="mailChips"></div>
 <label class="mail-l" for="mailNote">전할 말 (선택)</label><textarea id="mailNote" class="mail-in" rows="3" placeholder="예) 수리 견적 보내드립니다. 확인 부탁드립니다."></textarea>
 <p class="mail-err" id="mailErr"></p>
 <div class="acts"><button class="btn" id="mailNo">취소</button><button class="btn mail-go" id="mailGo">보내기</button></div></div></div>
@@ -693,7 +698,7 @@ function applyCms(c) {
 function apply(x) {
   if (!x || !x.ok) return false;
   applyCms(x.cms);
-  D.unreg_status = x.status || []; D.hidden = x.hidden || []; D.estimate = x.estimate || [];
+  D.unreg_status = x.status || []; D.hidden = x.hidden || []; D.estimate = x.estimate || []; D.staff = x.staff || [];
   if (x.price && x.price.length) D.price = x.price;
   renderReturns(); renderPrice(); return true;
 }
@@ -828,29 +833,34 @@ $('estPrint').addEventListener('click', () => {
   saveEst();
   document.body.classList.add('printing'); window.print();
 });
-/* 견적서 메일 보내기: 견적을 저장한 뒤 Apps Script가 PDF로 만들어 보낸다 */
-const MAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-function mailRecent() { try { return JSON.parse(localStorage.getItem('maint.mailRecent') || '[]'); } catch (e) { return []; } }
+/* 견적서 메일 보내기: 웍스 직원(in-flow.co.kr) 중에서 골라 보낸다. 견적을 저장한 뒤 Apps Script가 PDF로 만들어 발송 */
+let MAILTO = [];
+const staffLabel = (m) => (m.name || '') + (m.title ? ' ' + m.title : '') + ' (' + m.email + ')';
+function renderMailPick() {
+  const staff = (D.staff || []).filter((m) => m.email && !MAILTO.includes(m.email));
+  const first = el('option', '', (D.staff || []).length ? (staff.length ? '받는 사람을 선택하세요' : '모두 선택했습니다') : '직원 목록이 비어 있습니다 (시트 staff 탭에 추가)'); first.value = '';
+  $('mailPick').replaceChildren(first, ...staff.map((m) => { const o = el('option', '', staffLabel(m)); o.value = m.email; return o; }));
+  $('mailPick').value = '';
+  $('mailChips').replaceChildren(...MAILTO.map((e) => { const m = (D.staff || []).find((x) => x.email === e) || { email: e };
+    const c = el('span', 'mail-chip'); c.appendChild(el('span', '', staffLabel(m))); const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', '빼기');
+    x.addEventListener('click', () => { MAILTO = MAILTO.filter((v) => v !== e); renderMailPick(); }); c.appendChild(x); return c; }));
+}
 function openMail() {
   if (!EDIT) { toast('수정 저장소에 연결된 뒤 보낼 수 있습니다.'); return; }
   if (!(E.total > 0)) { toast('부품이나 금액을 넣은 뒤 보내 주세요.'); return; }
   const c = E.car || {};
-  $('mailInfo').textContent = (c.plate || '') + ' · ' + (c.model || '') + ' · ' + manwon(E.total) + ' 견적서를 PDF로 첨부해 보냅니다.';
-  $('mailErr').textContent = '';
-  const rec = mailRecent();
-  $('mailRecent').replaceChildren(...rec.map((m) => { const b = el('button', '', m); b.type = 'button'; b.addEventListener('click', () => { const cur = $('mailTo').value.split(',').map((x) => x.trim()).filter(Boolean); if (!cur.includes(m)) cur.push(m); $('mailTo').value = cur.join(', '); }); return b; }));
-  $('mailBox').hidden = false; setTimeout(() => $('mailTo').focus(), 50);
+  $('mailInfo').textContent = '제목: ' + (c.plate || '') + ' 견적서입니다. · ' + manwon(E.total) + ' 견적서를 PDF로 첨부해 보냅니다.';
+  $('mailErr').textContent = ''; MAILTO = []; renderMailPick();
+  $('mailBox').hidden = false; setTimeout(() => $('mailPick').focus(), 50);
 }
 function closeMail() { $('mailBox').hidden = true; }
 $('estMail').addEventListener('click', openMail);
 $('mailNo').addEventListener('click', closeMail);
 $('mailBox').addEventListener('click', (e) => { if (e.target === $('mailBox')) closeMail(); });
+$('mailPick').addEventListener('change', () => { const v = $('mailPick').value; if (v && !MAILTO.includes(v)) { if (MAILTO.length >= 5) { $('mailErr').textContent = '한 번에 5명까지 보낼 수 있습니다.'; } else { MAILTO.push(v); $('mailErr').textContent = ''; } } renderMailPick(); });
 $('mailGo').addEventListener('click', async () => {
-  const to = $('mailTo').value.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
-  if (!to.length) { $('mailErr').textContent = '받는 사람 메일 주소를 입력하세요.'; return; }
-  const bad = to.filter((x) => !MAIL_RE.test(x));
-  if (bad.length) { $('mailErr').textContent = '메일 주소를 확인하세요: ' + bad.join(', '); return; }
-  if (to.length > 5) { $('mailErr').textContent = '한 번에 5명까지 보낼 수 있습니다.'; return; }
+  const to = MAILTO.slice();
+  if (!to.length) { $('mailErr').textContent = '받는 사람을 선택하세요.'; return; }
   const go = $('mailGo'); go.disabled = true; go.textContent = '보내는 중…'; $('mailErr').textContent = '';
   const saved = await saveEst();
   if (!saved) { go.disabled = false; go.textContent = '보내기'; $('mailErr').textContent = '견적을 저장하지 못해 보내지 않았습니다.'; return; }
@@ -858,12 +868,11 @@ $('mailGo').addEventListener('click', async () => {
   const est = { plate: c.plate || '', model: c.model || '', client: c.client || '', chassis6: c.chassis6 || '', apply_date: c.apply_date || '', date: D.meta.today, memo: (E.memo || '').slice(0, 500),
     items: [...E.sel.values()].map(({ p, qty }) => [p.part, qty, Number(p.price) || 0, Number(p.labor) || 0]),
     extra: E.extra.filter((x) => x.name || Number(x.amt)).map((x) => [x.name || '기타', Number(x.amt) || 0]) };
-  const x = await post({ action: 'send_estimate', to: to.join(','), note: $('mailNote').value.slice(0, 1000), est }, '메일을 보냈습니다: ' + to.join(', '));
+  const names = to.map((e) => ((D.staff || []).find((x) => x.email === e) || {}).name || e).join(', ');
+  const x = await post({ action: 'send_estimate', to: to.join(','), note: $('mailNote').value.slice(0, 1000), est }, names + '님께 메일을 보냈습니다.');
   go.disabled = false; go.textContent = '보내기';
-  if (x) {
-    try { localStorage.setItem('maint.mailRecent', JSON.stringify([...new Set([...to, ...mailRecent()])].slice(0, 6))); } catch (e) { /* 저장 안 돼도 무방 */ }
-    $('mailNote').value = ''; closeMail();
-  } else $('mailErr').textContent = '보내지 못했습니다. 화면 아래 알림 문구를 확인해 주세요.';
+  if (x) { $('mailNote').value = ''; closeMail(); }
+  else $('mailErr').textContent = '보내지 못했습니다. 화면 아래 알림 문구를 확인해 주세요.';
 });
 window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('mx').hidden) { if (!$('mailBox').hidden) closeMail(); else if (!$('estLog').hidden) closeEstLog(); else if (!$('est').hidden) closeEst(); } });

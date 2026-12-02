@@ -14,7 +14,8 @@
  *     CMS_DB_USER / CMS_DB_PASS  읽기 전용 계정
  *   아무것도 없으면 실시간 조회 없이 기존처럼 동작한다(매시 자동 갱신 값만 보임).
  * 견적서 메일 보내기: 페이지의 [메일 보내기]가 보낸 견적 내용으로 PDF를 만들어 이 계정의 메일로 보낸다.
- *   MAIL_ALLOWED_DOMAINS (선택) 받는 사람 도메인 제한. 예) tayota.co.kr,naver.com  — 비워 두면 제한 없음
+ *   받는 사람은 시트 'staff' 탭(name, title, email, order)에 있는 in-flow.co.kr 직원만 고를 수 있다.
+ *   MAIL_ALLOWED_DOMAINS (선택) 허용 도메인, 기본 in-flow.co.kr
  *   MAIL_DAILY_LIMIT     (선택) 하루 최대 발송 수, 기본 50
  *
  * 설치: README의 "Apps Script 배포" 순서를 따르세요.
@@ -25,6 +26,7 @@ const SHEETS = {
   hidden: ['detail_id', 'plate', 'client', 'model', 'hidden_at'],
   price: ['id', 'model', 'part', 'price', 'labor', 'sort', 'updated_at'],
   estimate: ['id', 'detail_id', 'plate', 'model', 'client', 'total', 'items', 'writer', 'memo', 'detail', 'created_at', 'updated_at'],
+  staff: ['name', 'title', 'email', 'order'],
   log: ['time', 'action', 'detail'],
 };
 const STATUS_VALUES = ['입고예정', '작업대기', '작업중'];
@@ -105,6 +107,7 @@ function all_() {
     status: rows_('status').map((r) => ({ id: String(r.id), status: r.status, plate: r.plate, updated_at: r.updated_at })),
     hidden: rows_('hidden').map((r) => ({ ...r, detail_id: String(r.detail_id) })),
     price: rows_('price').map((r) => ({ ...r, id: String(r.id), price: r.price === '' ? null : Number(r.price), labor: r.labor === '' ? null : Number(r.labor), sort: Number(r.sort) || 0 })),
+    staff: staff_(),
     estimate: rows_('estimate').filter((r) => r.id !== '' && r.id != null).map((r) => ({ ...r, id: String(r.id), detail_id: String(r.detail_id), total: Number(r.total) || 0 })),
   };
 }
@@ -398,17 +401,28 @@ function estHtml_(e, note) {
   return { doc: doc, body: body, total: total, count: items.length + extra.length };
 }
 
+function mailDomains_() {
+  const d = prop_('MAIL_ALLOWED_DOMAINS').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return d.length ? d : ['in-flow.co.kr'];
+}
+// 메일 받을 수 있는 직원 목록 (staff 탭, 허용 도메인만)
+function staff_() {
+  const dom = mailDomains_();
+  return rows_('staff').map((r) => ({ name: String(r.name || '').trim(), title: String(r.title || '').trim(), email: String(r.email || '').trim().toLowerCase(), order: Number(r.order) || 999 }))
+    .filter((r) => r.email && dom.indexOf(r.email.split('@')[1]) >= 0)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ko'))
+    .map((r) => ({ name: r.name, title: r.title, email: r.email }));
+}
+
 function sendEstimate_(b) {
   const to = String(b.to || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
   if (!to.length || to.length > 5) throw new Error('받는 사람은 1~5명이어야 합니다');
   const re = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
   const bad = to.filter((x) => !re.test(x));
   if (bad.length) throw new Error('메일 주소 형식 오류: ' + bad.join(', '));
-  const allow = prop_('MAIL_ALLOWED_DOMAINS').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (allow.length) {
-    const out = to.filter((x) => allow.indexOf(x.split('@')[1].toLowerCase()) < 0);
-    if (out.length) throw new Error('허용되지 않은 메일 도메인: ' + out.join(', '));
-  }
+  const list = staff_().map((m) => m.email);
+  const out = to.filter((x) => list.indexOf(x.toLowerCase()) < 0);
+  if (out.length) throw new Error('직원 목록에 없는 주소: ' + out.join(', '));
   const p = PropertiesService.getScriptProperties();
   const key = 'mail_count_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
   const used = Number(p.getProperty(key) || 0), limit = Number(prop_('MAIL_DAILY_LIMIT') || 50);
@@ -417,7 +431,7 @@ function sendEstimate_(b) {
   const h = estHtml_(e, b.note);
   if (!(h.total > 0)) throw new Error('견적 금액이 없습니다');
   const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 30);
-  const subject = '[수리 견적서] ' + String(e.plate || '').slice(0, 30) + ' · ' + String(e.model || '').slice(0, 20) + ' · ' + won_(h.total);
+  const subject = (String(e.plate || '').slice(0, 30) || '차량') + ' 견적서입니다.';
   const opts = { to: to.join(','), subject: subject, htmlBody: h.body, name: '정비실 현황판' };
   try {
     const html = '<html><head><meta charset="utf-8"></head><body style="margin:24px">' + h.doc + '</body></html>';
