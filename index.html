@@ -339,6 +339,14 @@ body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
   .paper .ep-items th, .paper .ep-items td { padding: 9px 4px; font-size: 12px; }
   .ep-total b { font-size: 20px; }
 }
+/* 견적 금액: 버튼과 구분되는 금액 태그 */
+.estamt { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border: 0; border-radius: 999px; background: #0E9F6E; color: #FFFFFF; font: inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 6px rgba(14,159,110,.28); transition: transform .12s var(--ease), box-shadow .2s var(--ease); }
+.estamt:hover { box-shadow: 0 4px 12px rgba(14,159,110,.38); }
+.estamt:active { transform: scale(.96); }
+.estamt .ea-lab { font-size: 11px; font-weight: 700; background: rgba(255,255,255,.22); border-radius: 999px; padding: 2px 8px; }
+.estamt .ea-amt { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.2px; }
+.estamt .ea-cnt { font-size: 11px; font-weight: 600; opacity: .85; }
+#estLog td.el-amt { color: #0E9F6E; font-weight: 800; font-size: 15px; white-space: nowrap; }
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -430,7 +438,7 @@ tbody tr { animation: mbFade .3s ease both; }
   </div>
 </section>
 
-<div class="overlay" id="estLog" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="elT"><h3 id="elT">견적 기록</h3><p>수정을 누르면 견적서가 그 내용으로 열리고, 저장하면 그 견적이 바뀝니다. 삭제하면 바로 이전 견적이 목록에 표시되며, 삭제 내용은 시트 log 탭에 남습니다.</p><table><thead><tr><th>견적일</th><th>금액</th><th>항목</th><th>작성자</th><th></th></tr></thead><tbody id="elRows"></tbody></table><div class="acts"><button class="btn close" id="elClose">닫기</button></div></div></div>
+<div class="overlay" id="estLog" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="elT"><h3 id="elT">견적 기록</h3><p>수정을 누르면 견적서가 그 내용으로 열리고, 저장하면 그 견적이 바뀝니다. 삭제하면 바로 이전 견적이 목록에 표시되며, 삭제 내용은 시트 log 탭에 남습니다.</p><table><thead><tr><th>견적일</th><th class="n">금액</th><th>항목</th><th></th></tr></thead><tbody id="elRows"></tbody></table><div class="acts"><button class="btn close" id="elClose">닫기</button></div></div></div>
 <div class="overlay" id="mx" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mxT"><h3 id="mxT"></h3><p id="mxB"></p><div class="acts"><button class="btn" id="mxNo">취소</button><button class="btn danger" id="mxYes">삭제</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 <div class="est-wrap" id="est" hidden role="dialog" aria-modal="true" aria-label="수리 견적서">
@@ -557,7 +565,7 @@ function renderReturns() {
     const days = r.return_date ? Math.round((today - new Date(r.return_date + 'T00:00:00')) / 864e5) : null;
     td(tr, days == null ? '' : days + '일째', days >= 7 ? 'warn' : ''); td(tr, r.apply_date); td(tr, r.client); td(tr, r.plate); td(tr, r.chassis6); td(tr, r.model); td(tr, r.insu_end);
     { const e = EST.get(String(r.detail_id)); const ec = el('td', 'n');
-      if (e) { const n = (D.estimate || []).filter((x) => String(x.detail_id) === String(r.detail_id)).length; const b = el('button', 'btn estamt', manwon(e.total) + (n > 1 ? ' (' + n + '건)' : '')); b.title = '견적일 ' + e.created_at + (e.items ? ' · ' + e.items : '') + ' · 눌러서 기록 보기·삭제'; b.addEventListener('click', () => openEstLog(r)); ec.appendChild(b); }
+      if (e) { const n = (D.estimate || []).filter((x) => String(x.detail_id) === String(r.detail_id)).length; const b = el('button', 'estamt'); b.type = 'button'; b.append(el('span', 'ea-lab', '견적'), el('span', 'ea-amt', manwon(e.total))); if (n > 1) b.appendChild(el('span', 'ea-cnt', n + '건')); b.title = '견적일 ' + e.created_at + (e.items ? ' · ' + e.items : '') + ' · 눌러서 기록 보기·삭제'; b.addEventListener('click', () => openEstLog(r)); ec.appendChild(b); }
       else ec.textContent = '—';
       tr.appendChild(ec); }
     const dc = el('td'); dc.style.whiteSpace = 'nowrap'; { const eb = el('button', 'btn est', '견적서'); eb.style.marginRight = '4px'; eb.addEventListener('click', () => openEst(r)); dc.appendChild(eb); } if (EDIT) { const b = el('button', 'btn del', '삭제'); b.addEventListener('click', () => confirmBox('반납 차량을 목록에서 삭제할까요?', r.plate + ' (' + r.model + ', ' + r.client + ')을 매물 미등록 목록에서 숨깁니다. CMS 데이터는 바뀌지 않으며, 아래 "삭제한 차량"에서 다시 복원할 수 있습니다.', () => post({ action: 'hide', detail_id: String(r.detail_id), plate: r.plate, client: r.client, model: r.model }, r.plate + ' 차량을 삭제했습니다.').then(renderReturns))); dc.appendChild(b); } tr.appendChild(dc);
@@ -738,8 +746,8 @@ function renderEstLog() {
   const list = (D.estimate || []).filter((x) => String(x.detail_id) === String(ELcar.detail_id)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   if (!list.length) { closeEstLog(); return; }
   $('elRows').replaceChildren(...list.map((e, i) => {
-    const tr = el('tr'); td(tr, e.created_at + (i === 0 ? ' (최신)' : '')); td(tr, manwon(e.total), 'n');
-    const ic = el('td', 'items', e.items || '—'); tr.appendChild(ic); td(tr, e.writer);
+    const tr = el('tr'); td(tr, e.created_at + (i === 0 ? ' (최신)' : '')); td(tr, manwon(e.total), 'n el-amt');
+    const ic = el('td', 'items', e.items || '—'); tr.appendChild(ic);
     const dc = el('td');
     if (EDIT && e.id) { const ed = el('button', 'btn est', '수정'); ed.style.marginRight = '4px'; ed.addEventListener('click', () => { const car = ELcar; closeEstLog(); openEst(car, e); }); dc.appendChild(ed); }
     if (EDIT && e.id) { const b = el('button', 'btn del', '삭제'); b.addEventListener('click', () => confirmBox('견적을 삭제할까요?', (ELcar.plate || '') + ' · ' + e.created_at + ' · ' + manwon(e.total) + ' 견적을 삭제합니다. 되돌릴 수 없으며, 삭제 기록은 시트 log 탭에 남습니다.', () => post({ action: 'del_estimate', id: String(e.id) }, '견적을 삭제했습니다.').then(() => { renderReturns(); renderEstLog(); }))); dc.appendChild(b); }
