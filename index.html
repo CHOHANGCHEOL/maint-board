@@ -684,6 +684,13 @@ function confirmBox(title, body, onYes) {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('mx').hidden) $('mx').hidden = true; });
 const ALIAS = [['포도모빌리티 110리터', '무빙통']];
+/* 차종 표기: CMS 세부 차종명에서 연식 표기 "(2024)" 등을 뗀다. 예) PCX-A(2024) → PCX-A, NMAX125(2024) → NMAX125 */
+const cleanModel = (m) => String(m == null ? '' : m).replace(/\s*\(\d{4}\)\s*$/, '').trim();
+function normModels() {
+  ['prep_list', 'returns_unreg', 'returns'].forEach((k) => (D[k] || []).forEach((r) => { if (r.model) r.model = cleanModel(r.model); }));
+  (D.relist || []).forEach((r) => { if (r.trim_name) r.trim_name = cleanModel(r.trim_name); });
+  if (Array.isArray(D.ret_model)) { const m = new Map(); D.ret_model.forEach((r) => { const k = cleanModel(r.model); m.set(k, (m.get(k) || 0) + (Number(r.cnt) || 0)); }); D.ret_model = [...m].map(([model, cnt]) => ({ model, cnt })).sort((x, y) => y.cnt - x.cnt); }
+}
 function aliasData(v) { let j = JSON.stringify(v); ALIAS.forEach(([a, b]) => { j = j.split(a).join(b); }); return JSON.parse(j); }
 const CMS_KEYS = ['prep_list', 'prep_parts', 'relist', 'materials', 'trend', 'returns_unreg', 'returns', 'ret_summary', 'ret_model', 'boxes_m', 'crossbars_m'];
 function kstDate(addDays) { const d = new Date(Date.now() + 9 * 3600e3 + (addDays || 0) * 86400e3); return d.toISOString().slice(0, 10); }
@@ -702,6 +709,7 @@ function applyCms(c) {
   let n = 0;
   CMS_KEYS.forEach((k) => { if (Array.isArray(c.data[k])) { D[k] = aliasData(c.data[k]); n++; } });
   if (!n) return false;
+  normModels();
   D.meta.today = kstDate(0); D.meta.tomorrow = kstDate(1);
   if (c.updated) D.meta.updated = c.updated;
   $('upd').textContent = D.meta.updated;
@@ -943,6 +951,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('mx').
   label(); new MutationObserver(label).observe(tb, { childList: true });
 });
 CMS_KEYS.forEach((k) => { if (Array.isArray(D[k])) D[k] = aliasData(D[k]); });
+normModels();
 renderPrep(); renderReturns(); renderParts(); renderMonthly(); renderPrice();
 loadEdits();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
