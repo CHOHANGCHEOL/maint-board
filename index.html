@@ -57,7 +57,7 @@ h1 { font-size: 22px; margin: 0; font-weight: 600; }
 .vcol.click { cursor: pointer; }
 .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.tw { overflow: auto; max-height: 480px; }
+.tw { overflow: auto; max-height: 480px; overflow-anchor: none; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
@@ -531,6 +531,16 @@ function vbars(box, rows, key, tick, segs, active, click) {
 }
 function cbSplit(item) { const s = String(item).replace(/^크로스바\s*-?\s*/, '').trim(); const m = s.match(/^(.*?)\s*\((.*)\)\s*$/); return m ? { type: m[1] || '구형(단색)', color: m[2] } : { type: '기타', color: s || '기타' }; }
 function cbGroups(rows, key) { const m = new Map(); rows.forEach((r) => { const { type, color } = cbSplit(r.item); const g = m.get(type) || { type, v: 0, items: [] }; const v = Number(r[key]) || 0; g.v += v; g.items.push({ item: r.item, color, v }); m.set(type, g); }); return [...m.values()].map((g) => ({ ...g, items: g.items.sort((a, b) => b.v - a.v) })).sort((a, b) => b.v - a.v); }
+/* 다시 그릴 때 화면이 위로 튀지 않게: 스크롤 위치와 표 안쪽 스크롤을 그대로 둔다 */
+function keepScroll(fn) {
+  const x = window.scrollX, y = window.scrollY;
+  const key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.tog : '';
+  const inner = [...document.querySelectorAll('.page.on .tw')].map((t) => [t, t.scrollTop]);
+  fn();
+  if (key) { const nb = document.querySelector('[data-tog="' + CSS.escape(key) + '"]'); if (nb) nb.focus({ preventScroll: true }); }
+  const back = () => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(x, y); inner.forEach(([t, v]) => { if (t.isConnected && t.scrollTop !== v) t.scrollTop = v; }); };
+  back(); requestAnimationFrame(back); setTimeout(back, 80); setTimeout(back, 250);
+}
 function cbChart(box, rows, key, openSet, color, rerender) {
   const groups = cbGroups(rows, key);
   if (!groups.length) { box.replaceChildren(el('div', 'empty', '기록이 없습니다.')); return; }
@@ -538,8 +548,8 @@ function cbChart(box, rows, key, openSet, color, rerender) {
   const wrap = el('div', 'bars');
   groups.forEach((g) => {
     const open = openSet.has(g.type);
-    const b = el('div', 'bar'); const btn = el('button', 'tog', (open ? '− ' : '+ ') + g.type + ' (' + g.items.length + '색)');
-    btn.addEventListener('click', () => { open ? openSet.delete(g.type) : openSet.add(g.type); rerender(); });
+    const b = el('div', 'bar'); const btn = el('button', 'tog', (open ? '− ' : '+ ') + g.type + ' (' + g.items.length + '색)'); btn.type = 'button'; btn.dataset.tog = (box.id || 'cb') + ':' + g.type;
+    btn.addEventListener('click', () => keepScroll(() => { open ? openSet.delete(g.type) : openSet.add(g.type); rerender(); }));
     const trk = el('span', 'trk'); const fill = el('span', 'fill'); fill.style.width = (g.v / max * 100) + '%'; const p = el('span'); p.style.width = '100%'; p.style.background = color; fill.appendChild(p); trk.appendChild(fill);
     b.append(btn, trk, el('span', 'num', fmt(g.v))); wrap.appendChild(b);
     if (open) g.items.forEach((it) => { const c = el('div', 'bar child'); const t2 = el('span', 'trk'); const f2 = el('span', 'fill'); f2.style.width = (it.v / max * 100) + '%'; const p2 = el('span'); p2.style.width = '100%'; p2.style.background = 'var(--c2)'; f2.appendChild(p2); t2.appendChild(f2); c.append(el('span', 'lab', it.color), t2, el('span', 'num', fmt(it.v))); wrap.appendChild(c); });
@@ -612,7 +622,7 @@ function renderReturns() {
 /* 부자재 소요 */
 function renderParts() {
   const groups = ['배달통', '크로스바', '스크린', '셋팅품목', '탑박스 브라켓', '슬라이드 짐대'];
-  $('partChips').replaceChildren(...groups.map((g) => { const c = el('button', 'chip' + (S.group === g ? ' on' : ''), g); c.addEventListener('click', () => { S.group = g; renderParts(); }); return c; }));
+  $('partChips').replaceChildren(...groups.map((g) => { const c = el('button', 'chip' + (S.group === g ? ' on' : ''), g); c.addEventListener('click', () => keepScroll(() => { S.group = g; renderParts(); })); return c; }));
   const rows = D.materials.filter((r) => r.gubun === S.group);
   if (S.group === '크로스바') cbChart($('partsUse'), rows, 'used30', S.cbOpenP, 'var(--c0)', renderParts);
   else hbars($('partsUse'), rows, (r) => r.item, [{ k: 'used30', n: '30일 사용' }]);
@@ -622,7 +632,7 @@ function renderParts() {
     if (r.gubun !== '크로스바') { out.push(itemRow(r)); return; }
     if (done) return; done = true;
     cbGroups(D.materials.filter((x) => x.gubun === '크로스바'), 'used30').forEach((g) => {
-      const open = S.cbOpenP.has(g.type); const tr = el('tr'); td(tr, '크로스바'); const c = el('td'); const b = el('button', 'tog', (open ? '− ' : '+ ') + g.type + ' (' + g.items.length + '색)'); b.addEventListener('click', () => { open ? S.cbOpenP.delete(g.type) : S.cbOpenP.add(g.type); renderParts(); }); c.appendChild(b); tr.appendChild(c); td(tr, fmt(g.v), 'n'); td(tr, Math.round(g.v / 30 * 10) / 10, 'n'); td(tr, '', 'n'); td(tr, '', 'n'); out.push(tr);
+      const open = S.cbOpenP.has(g.type); const tr = el('tr'); td(tr, '크로스바'); const c = el('td'); const b = el('button', 'tog', (open ? '− ' : '+ ') + g.type + ' (' + g.items.length + '색)'); b.type = 'button'; b.dataset.tog = 'partsRows:' + g.type; b.addEventListener('click', () => keepScroll(() => { open ? S.cbOpenP.delete(g.type) : S.cbOpenP.add(g.type); renderParts(); })); c.appendChild(b); tr.appendChild(c); td(tr, fmt(g.v), 'n'); td(tr, Math.round(g.v / 30 * 10) / 10, 'n'); td(tr, '', 'n'); td(tr, '', 'n'); out.push(tr);
       if (open) g.items.forEach((it) => { const full = D.materials.find((x) => x.gubun === '크로스바' && x.item === it.item); if (full) out.push(itemRow(full, true)); });
     });
   });
