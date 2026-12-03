@@ -27,6 +27,7 @@ const SHEETS = {
   price: ['id', 'model', 'part', 'price', 'labor', 'sort', 'updated_at'],
   estimate: ['id', 'detail_id', 'plate', 'model', 'client', 'total', 'items', 'writer', 'memo', 'detail', 'created_at', 'updated_at'],
   staff: ['name', 'title', 'email', 'order'],
+  models: ['model', 'created_at'],
   log: ['time', 'action', 'detail'],
 };
 const STATUS_VALUES = ['입고예정', '작업대기', '작업중'];
@@ -108,6 +109,7 @@ function all_() {
     hidden: rows_('hidden').map((r) => ({ ...r, detail_id: String(r.detail_id) })),
     price: rows_('price').map((r) => ({ ...r, id: String(r.id), price: r.price === '' ? null : Number(r.price), labor: r.labor === '' ? null : Number(r.labor), sort: Number(r.sort) || 0 })),
     staff: staff_(),
+    models: rows_('models').map((r) => String(r.model || '').trim()).filter(Boolean),
     estimate: rows_('estimate').filter((r) => r.id !== '' && r.id != null).map((r) => ({ ...r, id: String(r.id), detail_id: String(r.detail_id), total: Number(r.total) || 0 })),
   };
 }
@@ -519,8 +521,11 @@ function doPost(e) {
         const at = findRow_('price', 'id', b.id);
         if (at < 0) return out_({ ok: false, error: '없는 단가 항목' });
         const cur = rows_('price').find((r) => String(r.id) === String(b.id));
-        upsert_('price', 'id', { ...cur, price: num(b.price), labor: num(b.labor), updated_at: t });
-        log_('단가 수정', { id: b.id, part: cur.part, model: cur.model, price: b.price, labor: b.labor });
+        const upd = { ...cur, price: num(b.price), labor: num(b.labor), updated_at: t };
+        if (b.part !== undefined && String(b.part).trim()) upd.part = String(b.part).trim().slice(0, 80);
+        if (b.model !== undefined && String(b.model).trim()) upd.model = String(b.model).trim().slice(0, 40);
+        upsert_('price', 'id', upd);
+        log_('단가 수정', { id: b.id, part: upd.part, model: upd.model, price: b.price, labor: b.labor });
         break;
       }
       case 'seed': {
@@ -570,6 +575,38 @@ function doPost(e) {
         const sort = rows_('price').reduce((m, r) => Math.max(m, Number(r.sort) || 0), 0) + 1;
         upsert_('price', 'id', { id: 'P' + Date.now(), model: model, part: part, price: num(b.price), labor: num(b.labor), sort: sort, updated_at: t });
         log_('단가 추가', { model: model, part: part });
+        break;
+      }
+      case 'add_model': {
+        const name = String(b.model || '').trim().slice(0, 40);
+        if (!name) return out_({ ok: false, error: '차종 이름을 입력하세요' });
+        const have = rows_('models').map((r) => String(r.model).trim().toLowerCase()).concat(rows_('price').map((r) => String(r.model).trim().toLowerCase()));
+        if (have.indexOf(name.toLowerCase()) >= 0) return out_({ ok: false, error: '이미 있는 차종입니다' });
+        upsert_('models', 'model', { model: name, created_at: t });
+        log_('차종 추가', { model: name });
+        break;
+      }
+      case 'rename_model': {
+        const from = String(b.from || '').trim(), to = String(b.to || '').trim().slice(0, 40);
+        if (!from || !to) return out_({ ok: false, error: '차종 이름을 입력하세요' });
+        if (from === '범용') return out_({ ok: false, error: '범용은 이름을 바꿀 수 없습니다' });
+        const sh = sheet_('price'), head = head_(sh, 'price'), col = head.indexOf('model') + 1, last = sh.getLastRow();
+        let n = 0;
+        if (last >= 2) {
+          const vals = sh.getRange(2, col, last - 1, 1).getValues();
+          vals.forEach((v, i) => { if (String(v[0]).trim() === from) { vals[i][0] = to; n++; } });
+          sh.getRange(2, col, last - 1, 1).setValues(vals);
+        }
+        remove_('models', 'model', from);
+        if (findRow_('models', 'model', to) < 0) upsert_('models', 'model', { model: to, created_at: t });
+        log_('차종 이름 변경', { from: from, to: to, rows: n });
+        break;
+      }
+      case 'del_model': {
+        const name = String(b.model || '').trim();
+        if (rows_('price').some((r) => String(r.model).trim() === name)) return out_({ ok: false, error: '단가가 남아 있는 차종은 지울 수 없습니다' });
+        remove_('models', 'model', name);
+        log_('차종 삭제', { model: name });
         break;
       }
       case 'del_price': {

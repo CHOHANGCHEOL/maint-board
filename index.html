@@ -373,6 +373,14 @@ body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
 .mail-err { color: #C5221F; font-size: 13px; min-height: 18px; margin: 8px 0 0 !important; }
 .btn.mail-go { background: #0E9F6E; border-color: #0E9F6E; color: #fff; }
 .btn.mail-go:disabled { opacity: .6; }
+.chip.chip-add { border-style: dashed; color: var(--c0); border-color: var(--c0); background: transparent; }
+.price-tools { display: flex; gap: 8px; margin: 10px 0 0; }
+.price-tools:empty { display: none; }
+.pm-sel { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); max-width: 120px; }
+.pn-in { font: inherit; font-size: 14px; width: 100%; min-width: 120px; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--fg); }
+.pn-in:hover { border-color: var(--line); }
+.pn-in:focus { outline: none; border-color: var(--c0); background: var(--bg); }
+.pn-in.saved, .pm-sel.saved { border-color: #0E9F6E; }
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -458,7 +466,7 @@ tbody tr { animation: mbFade .3s ease both; }
 
 <section class="page" id="p-price">
   <div class="panel"><h2>부품 가격·공임 (25년식, 소비자가 부가세 포함)</h2><p>공임은 혼다/야마하 기준 시간당 125cc 이하 46,200원, 125cc 초과 64,900원. 금액 칸을 고치고 다른 곳을 누르면 바로 저장됩니다.</p>
-    <div class="row"><div class="chips" id="priceChips" style="margin:0"></div><input type="search" id="priceQ" placeholder="부품명 검색"></div>
+    <div class="row"><div class="chips" id="priceChips" style="margin:0"></div><input type="search" id="priceQ" placeholder="부품명 검색"></div><div class="price-tools" id="priceTools"></div>
     <form class="addform" id="addForm"><strong>새 부품 등록</strong><select id="afModel" aria-label="차종"><option>PCX-A</option><option>포르자</option><option>NMAX</option><option>XMAX</option><option>범용</option></select><input class="w-part" id="afPart" placeholder="부품명" maxlength="60" required aria-label="부품명"><input class="w-num money" id="afPrice" type="text" inputmode="numeric" placeholder="부품가(원)" aria-label="부품가"><input class="w-num money" id="afLabor" type="text" inputmode="numeric" placeholder="공임(원)" aria-label="공임"><button class="btn" type="submit">등록</button></form>
     <div class="tw" style="margin-top:8px"><table><thead><tr><th>차종</th><th>부품</th><th class="n">부품가</th><th class="n">공임</th><th class="n">합계</th><th></th></tr></thead><tbody id="priceRows"></tbody></table></div>
   </div>
@@ -657,22 +665,50 @@ function renderMonthly() {
 function unmoney(v) { const s = String(v == null ? '' : v).replace(/[^0-9]/g, ''); return s === '' ? null : Number(s); }
 document.addEventListener('input', (e) => { const t = e.target; if (!t.classList || !t.classList.contains('money')) return; const n = unmoney(t.value); const end = t.value.length - t.selectionStart; t.value = n == null ? '' : n.toLocaleString('ko-KR'); const pos = Math.max(0, t.value.length - end); try { t.setSelectionRange(pos, pos); } catch (err) {} });
 function renderPrice() {
-  const models = allModels(); fillModelSelects();
+  const models = priceModels(); fillModelSelects();
+  if (!models.includes(S.model)) S.model = models[0];
   const cnt = (m) => (D.price || []).filter((r) => r.model === m).length;
-  $('priceChips').replaceChildren(...models.map((m) => { const c = el('button', 'chip' + (S.model === m ? ' on' : '') + (cnt(m) ? '' : ' none'), m + ' ' + cnt(m)); c.addEventListener('click', () => { S.model = m; renderPrice(); }); return c; }));
+  const chips = models.map((m) => { const c = el('button', 'chip' + (S.model === m ? ' on' : ''), m + ' ' + cnt(m)); c.addEventListener('click', () => { S.model = m; renderPrice(); }); return c; });
+  if (EDIT) { const add = el('button', 'chip chip-add', '+ 차종 추가'); add.type = 'button'; add.addEventListener('click', addModel); chips.push(add); }
+  $('priceChips').replaceChildren(...chips);
+  const tools = $('priceTools'); tools.replaceChildren();
+  if (EDIT && S.model !== '범용') {
+    const rn = el('button', 'btn', '“' + S.model + '” 이름 바꾸기'); rn.type = 'button'; rn.addEventListener('click', () => renameModel(S.model)); tools.appendChild(rn);
+    if (!cnt(S.model)) { const dm = el('button', 'btn del', '차종 삭제'); dm.type = 'button'; dm.addEventListener('click', () => confirmBox('차종을 삭제할까요?', S.model + ' 차종을 목록에서 지웁니다.', () => post({ action: 'del_model', model: S.model }, S.model + ' 차종을 삭제했습니다.').then(renderPrice))); tools.appendChild(dm); }
+  }
   const q = S.q.toLowerCase();
   const rows = [...D.price].sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0)).filter((r) => r.model === S.model && (!q || String(r.part).toLowerCase().includes(q)));
+  const save = async (r, patch, msg, inp) => { if (inp) inp.disabled = true; const ok = await post(Object.assign({ action: 'price', id: r.id, price: r.price, labor: r.labor }, patch), msg); if (inp) { inp.disabled = false; if (ok) { inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 1500); } } renderPrice(); };
   const numIn = (r, k) => { const inp = el('input', 'num-in money'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = r[k] == null || r[k] === '' ? '' : fmt(r[k]); inp.setAttribute('aria-label', r.part + (k === 'price' ? ' 부품가' : ' 공임'));
-    inp.addEventListener('change', async () => { const v = unmoney(inp.value); const body = { action: 'price', id: r.id, price: k === 'price' ? v : r.price, labor: k === 'labor' ? v : r.labor }; inp.disabled = true; const ok = await post(body, r.model + ' ' + r.part + ' 단가를 저장했습니다.'); inp.disabled = false; if (ok) { inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 1500); } renderPrice(); }); return inp; };
-  $('priceRows').replaceChildren(...rows.map((r) => { const tr = el('tr'); const pr = r.price == null ? null : Number(r.price), lb = r.labor == null ? null : Number(r.labor); td(tr, r.model); td(tr, r.part);
-    if (EDIT && r.id) { const a = el('td', 'n'); a.appendChild(numIn(r, 'price')); tr.appendChild(a); const b = el('td', 'n'); b.appendChild(numIn(r, 'labor')); tr.appendChild(b); }
-    else { td(tr, won(pr), 'n'); td(tr, won(lb), 'n'); }
+    inp.addEventListener('change', () => save(r, { [k]: unmoney(inp.value) }, r.model + ' ' + r.part + ' 단가를 저장했습니다.', inp)); return inp; };
+  $('priceRows').replaceChildren(...rows.map((r) => { const tr = el('tr'); const pr = r.price == null ? null : Number(r.price), lb = r.labor == null ? null : Number(r.labor);
+    if (EDIT && r.id) {
+      const mc = el('td'); const ms = el('select', 'pm-sel'); ms.setAttribute('aria-label', r.part + ' 차종'); ms.replaceChildren(...models.map((m) => el('option', '', m))); ms.value = r.model;
+      ms.addEventListener('change', () => { const to = ms.value; save(r, { model: to }, r.part + ' → ' + to + ' 차종으로 옮겼습니다.', ms); }); mc.appendChild(ms); tr.appendChild(mc);
+      const pc = el('td'); const pi = el('input', 'pn-in'); pi.type = 'text'; pi.value = r.part || ''; pi.setAttribute('aria-label', '부품명');
+      pi.addEventListener('change', () => { const v = pi.value.trim(); if (!v) { pi.value = r.part; return; } save(r, { part: v }, '부품명을 “' + v + '”(으)로 바꿨습니다.', pi); }); pc.appendChild(pi); tr.appendChild(pc);
+      const a = el('td', 'n'); a.appendChild(numIn(r, 'price')); tr.appendChild(a); const b = el('td', 'n'); b.appendChild(numIn(r, 'labor')); tr.appendChild(b);
+    } else { td(tr, r.model); td(tr, r.part); td(tr, won(pr), 'n'); td(tr, won(lb), 'n'); }
     td(tr, pr == null && lb == null ? '—' : won((pr || 0) + (lb || 0)), 'n');
     const dc = el('td'); if (EDIT && r.id) { const b = el('button', 'btn del', '삭제'); b.addEventListener('click', () => confirmBox('부품 단가를 삭제할까요?', r.model + ' · ' + r.part + ' 단가를 단가표에서 지웁니다. 다시 쓰려면 새로 등록해야 합니다.', () => post({ action: 'del_price', id: r.id }, r.part + ' 단가를 삭제했습니다.').then(renderPrice))); dc.appendChild(b); } tr.appendChild(dc);
     return tr; }));
-  if (!rows.length) { const tr = el('tr'); const c = el('td', 'muted', q ? '검색 결과가 없습니다.' : S.model + ' 단가가 아직 없습니다. 아래 \'새 부품 등록\'에서 이 차종을 골라 추가하세요.'); c.colSpan = 6; tr.appendChild(c); $('priceRows').replaceChildren(tr); }
+  if (!rows.length) { const tr = el('tr'); const c = el('td', 'muted', q ? '검색 결과가 없습니다.' : S.model + ' 단가가 아직 없습니다. 아래 \'새 부품 등록\'에서 추가하세요.'); c.colSpan = 6; tr.appendChild(c); $('priceRows').replaceChildren(tr); }
   $('addForm').hidden = !EDIT;
-  if (allModels().includes(S.model)) $('afModel').value = S.model;
+  if (models.includes(S.model)) $('afModel').value = S.model;
+}
+async function addModel() {
+  const name = (window.prompt('추가할 차종 이름을 입력하세요 (예: 존테스368G)') || '').trim();
+  if (!name) return;
+  if (priceModels().some((m) => m.toLowerCase() === name.toLowerCase())) { toast('이미 있는 차종입니다.'); return; }
+  const ok = await post({ action: 'add_model', model: name }, name + ' 차종을 추가했습니다.');
+  if (ok) { S.model = name; renderPrice(); }
+}
+async function renameModel(from) {
+  const to = (window.prompt('“' + from + '” 차종의 새 이름을 입력하세요. 이 차종의 단가 ' + (D.price || []).filter((r) => r.model === from).length + '건이 모두 새 이름으로 바뀝니다.', from) || '').trim();
+  if (!to || to === from) return;
+  if (priceModels().some((m) => m !== from && m.toLowerCase() === to.toLowerCase())) { toast('이미 있는 차종 이름입니다.'); return; }
+  const ok = await post({ action: 'rename_model', from, to }, from + ' → ' + to + ' 이름을 바꿨습니다.');
+  if (ok) { S.model = to; renderPrice(); }
 }
 $('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -729,7 +765,7 @@ function applyCms(c) {
 function apply(x) {
   if (!x || !x.ok) return false;
   applyCms(x.cms);
-  D.unreg_status = x.status || []; D.hidden = x.hidden || []; D.estimate = x.estimate || []; D.staff = x.staff || [];
+  D.unreg_status = x.status || []; D.hidden = x.hidden || []; D.estimate = x.estimate || []; D.staff = x.staff || []; D.models = x.models || [];
   if (x.price && x.price.length) D.price = x.price;
   renderReturns(); renderPrice(); return true;
 }
@@ -765,20 +801,33 @@ $('reload').addEventListener('click', async () => {
 
 /* 수리 견적서 */
 const E = { car: null, sel: new Map(), q: '', model: 'PCX-A', extra: [{ name: '', amt: '' }], memo: '', writer: '' };
-function priceModelOf(m) { const s = String(m || '').toUpperCase().trim(); if (s.includes('PCX')) return 'PCX-A'; if (s.includes('NMAX')) return 'NMAX'; if (s.includes('XMAX')) return 'XMAX'; if (String(m).includes('포르자') || s.includes('FORZA')) return '포르자'; return s && s !== '미지정' ? String(m).trim() : '범용'; }
-/* 차종 목록: 단가표 차종 + CMS에 나오는 모든 차종(반납·출고·재리스), 범용은 맨 끝 */
-function allModels(extra) {
-  const set = new Set(['PCX-A', '포르자', 'NMAX', 'XMAX']);
-  (D.price || []).forEach((p) => p.model && set.add(String(p.model)));
-  ['ret_model', 'returns_unreg', 'returns', 'prep_list'].forEach((k) => (D[k] || []).forEach((r) => { const m = priceModelOf(r.model); if (m) set.add(m); }));
-  (D.relist || []).forEach((r) => { const m = priceModelOf(String(r.trim_name || '').replace(/\d+[A-Z]*$/i, '')); if (m) set.add(m); });
+/* 단가표 차종: 단가가 등록된 차종 + 직접 추가한 차종(시트 models 탭). 범용은 맨 끝 */
+function priceModels(extra) {
+  const pref = ['PCX-A', '포르자350', '포르자', 'NMAX', 'XMAX'];
+  const set = new Set();
+  (D.price || []).forEach((p) => p.model && set.add(String(p.model).trim()));
+  (D.models || []).forEach((m) => m && set.add(String(m).trim()));
   if (extra) set.add(extra);
-  set.delete('범용'); return [...set, '범용'];
+  set.delete('범용');
+  const rest = [...set].filter((m) => !pref.includes(m)).sort((x, y) => x.localeCompare(y, 'ko'));
+  return [...pref.filter((m) => set.has(m)), ...rest, '범용'];
+}
+/* 차량 차종(CMS 세부 차종명) → 단가표 차종: 같은 이름 → 이름을 포함하는 단가표 차종 → 앞 글자가 같은 차종 → 범용 */
+function priceModelOf(m) {
+  const v = String(m || '').trim(), V = v.toUpperCase().replace(/\s+/g, '');
+  if (!v || v === '미지정') return '범용';
+  const ms = priceModels().filter((x) => x !== '범용');
+  const exact = ms.find((x) => x.toUpperCase().replace(/\s+/g, '') === V); if (exact) return exact;
+  const inside = ms.filter((x) => V.includes(x.toUpperCase().replace(/\s+/g, ''))).sort((x, y) => y.length - x.length)[0]; if (inside) return inside;
+  const head = (x) => (x.toUpperCase().match(/^[A-Z가-힣]+/) || [''])[0];
+  const same = ms.find((x) => head(x) && head(x) === head(v)); if (same) return same;
+  return '범용';
 }
 function fillModelSelects(extra) {
-  const ms = allModels(extra);
-  ['estModel', 'afModel'].forEach((id) => { const sel = $(id); if (!sel) return; const v = sel.value; sel.replaceChildren(...ms.map((m) => el('option', '', m))); if (ms.includes(v)) sel.value = v; });
+  const ms = priceModels(extra);
+  ['estModel', 'afModel'].forEach((id) => { const sel = $(id); if (!sel) return; const v = sel.value; sel.replaceChildren(...ms.map((x) => el('option', '', x))); if (ms.includes(v)) sel.value = v; });
 }
+
 function openEst(r, rec) { E.car = r; E.sel = new Map(); E.q = ''; E.model = priceModelOf(r.model); E.extra = [{ name: '', amt: '' }]; E.memo = ''; E.editId = null;
   if (rec) { E.editId = rec.id; E.writer = rec.writer || ''; E.memo = rec.memo || ''; let det = null; try { det = rec.detail ? JSON.parse(rec.detail) : null; } catch (e) { det = null; }
     const P = D.price || [];
