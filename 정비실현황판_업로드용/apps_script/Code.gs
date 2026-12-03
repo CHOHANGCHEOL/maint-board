@@ -397,6 +397,7 @@ function estHtml_(e, note) {
     '<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th style="' + th + '">#</th><th style="' + th + '">항목</th><th style="' + th + ';text-align:right">수량</th><th style="' + th + ';text-align:right">부품가</th><th style="' + th + ';text-align:right">공임</th><th style="' + th + ';text-align:right">금액</th></tr>' + rows + '</table>' +
     '<table style="width:320px;margin:12px 0 0 auto;border-collapse:collapse">' + sum('부품 합계', sp) + sum('공임 합계', sl) + (sx ? sum('기타 합계', sx) : '') +
     '<tr><td colspan="2" style="padding-top:8px"><div style="background:#EEF2FF;border-radius:10px;padding:12px 14px"><table style="width:100%;border-collapse:collapse"><tr><td style="font-size:12px;font-weight:bold;color:#2F5BFF">총 견적 금액 (부가세 포함)</td><td style="font-size:20px;font-weight:bold;color:#2F5BFF;text-align:right;white-space:nowrap">' + won_(total) + '</td></tr></table></div></td></tr></table>' +
+    '<table style="width:320px;margin:12px 0 0 auto;border-collapse:collapse;border:1px solid #E6E7EB;border-radius:10px"><tr><td style="padding:10px 14px;font-size:11px;font-weight:bold;color:#6B6F7A;white-space:nowrap">입금 계좌</td><td style="padding:10px 14px 10px 0"><div style="font-size:14px;font-weight:bold">하나은행 342-910011-94804</div><div style="font-size:11px;color:#4B4F59">예금주 주식회사 인플로우</div></td></tr></table>' +
     (e.memo ? '<div style="margin-top:18px"><div style="font-size:11px;color:#6B6F7A;font-weight:bold">비고</div><div style="font-size:13px;white-space:pre-wrap;border:1px solid #E6E7EB;border-radius:8px;padding:10px;margin-top:4px">' + esc_(String(e.memo).slice(0, 500)) + '</div></div>' : '') +
     '<p style="font-size:11px;color:#9A9EA8;margin-top:16px;line-height:1.6">부품가·공임은 소비자가 기준(부가세 포함)이며, 공임은 혼다/야마하 기준 시간당 125cc 이하 46,200원, 125cc 초과 64,900원입니다. 실제 수리 시 금액이 달라질 수 있습니다.</p></div>';
   const body = '<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,sans-serif;color:#14161B">' + (note ? '<p style="font-size:14px;white-space:pre-wrap">' + esc_(String(note).slice(0, 1000)) + '</p>' : '<p style="font-size:14px">수리 견적서를 보내드립니다. 첨부한 PDF를 확인해 주세요.</p>') + '<hr style="border:0;border-top:1px solid #E6E7EB;margin:16px 0">' + doc + '</div>';
@@ -435,14 +436,30 @@ function sendEstimate_(b) {
   const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 30);
   const subject = (String(e.plate || '').slice(0, 30) || '차량') + ' 견적서입니다.';
   const opts = { to: to.join(','), subject: subject, htmlBody: h.body, name: '정비CELL' };
+  // 차량 사진: 페이지에서 JPEG로 줄여 보낸 것만, 최대 20장 · 합계 20MB
+  const photos = [];
+  let bytesTotal = 0;
+  (Array.isArray(b.photos) ? b.photos : []).slice(0, 20).forEach((ph, i) => {
+    if (!ph || typeof ph.data !== 'string' || ph.data.length > 8000000) return;
+    const bytes = Utilities.base64Decode(ph.data);
+    if (bytes.length < 4 || (bytes[0] & 255) !== 0xFF || (bytes[1] & 255) !== 0xD8) return;  // JPEG만
+    bytesTotal += bytes.length;
+    if (bytesTotal > 20 * 1024 * 1024) throw new Error('사진 용량이 너무 큽니다(합계 20MB 이하)');
+    photos.push(Utilities.newBlob(bytes, 'image/jpeg', '사진' + String(photos.length + 1).padStart(2, '0') + '.jpg'));
+  });
+  opts.attachments = [];
   try {
     const html = '<html><head><meta charset="utf-8"></head><body style="margin:24px">' + h.doc + '</body></html>';
-    opts.attachments = [Utilities.newBlob(html, 'text/html', 'estimate.html').getAs('application/pdf').setName('수리견적서_' + (safe(e.plate) || '차량') + '_' + safe(e.date) + '.pdf')];
+    opts.attachments.push(Utilities.newBlob(html, 'text/html', 'estimate.html').getAs('application/pdf').setName('수리견적서_' + (safe(e.plate) || '차량') + '_' + safe(e.date) + '.pdf'));
   } catch (err) { /* PDF 변환이 안 되면 본문만 보낸다(본문에 견적 전체가 들어 있음) */ }
+  const hasPdf = opts.attachments.length > 0;
+  opts.attachments = opts.attachments.concat(photos);
+  if (photos.length) opts.htmlBody = opts.htmlBody.replace('<hr ', '<p style="font-size:13px;color:#6B6F7A">차량 사진 ' + photos.length + '장을 함께 첨부했습니다.</p><hr ');
+  if (!opts.attachments.length) delete opts.attachments;
   MailApp.sendEmail(opts);
   p.setProperty(key, String(used + to.length));
-  log_('견적 메일', { to: to.join(','), plate: e.plate, total: h.total, pdf: !!opts.attachments });
-  return { pdf: !!opts.attachments };
+  log_('견적 메일', { to: to.join(','), plate: e.plate, total: h.total, pdf: hasPdf, photos: photos.length });
+  return { pdf: hasPdf, photos: photos.length };
 }
 
 function cachedCms_() {
