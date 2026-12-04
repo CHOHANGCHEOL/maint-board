@@ -398,6 +398,11 @@ body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
 .mail-ph.busy::after { content: "처리 중"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #6B6F7A; }
 .mail-photo-info { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
 @media (max-width: 600px) { .mail-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ep-bank { margin-left: 0; } }
+.btn.pr-save { border-color: var(--c0); color: var(--c0); font-weight: 700; min-width: 64px; }
+.btn.pr-save:disabled { opacity: .35; }
+.btn.pr-save.done { opacity: 1; border-color: #0E9F6E; color: #0E9F6E; background: #E8F7F0; }
+tr.row-dirty td { background: #FFF8E6; }
+tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -696,19 +701,40 @@ function renderPrice() {
   }
   const q = S.q.toLowerCase();
   const rows = [...D.price].sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0)).filter((r) => r.model === S.model && (!q || String(r.part).toLowerCase().includes(q)));
-  const save = async (r, patch, msg, inp) => { if (inp) inp.disabled = true; const ok = await post(Object.assign({ action: 'price', id: r.id, price: r.price, labor: r.labor }, patch), msg); if (inp) { inp.disabled = false; if (ok) { inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 1500); } } renderPrice(); };
-  const numIn = (r, k) => { const inp = el('input', 'num-in money'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = r[k] == null || r[k] === '' ? '' : fmt(r[k]); inp.setAttribute('aria-label', r.part + (k === 'price' ? ' 부품가' : ' 공임'));
-    inp.addEventListener('change', () => save(r, { [k]: unmoney(inp.value) }, r.model + ' ' + r.part + ' 단가를 저장했습니다.', inp)); return inp; };
-  $('priceRows').replaceChildren(...rows.map((r) => { const tr = el('tr'); const pr = r.price == null ? null : Number(r.price), lb = r.labor == null ? null : Number(r.labor);
+  /* 한 줄의 차종·부품명·부품가·공임을 고친 뒤 [수정]을 눌러 한 번에 저장하고, 저장된 값을 다시 확인한다 */
+  const saveRow = async (r, f, btn) => {
+    const body = { action: 'price', id: r.id, model: f.model.value, part: f.part.value.trim() || r.part, price: unmoney(f.price.value), labor: unmoney(f.labor.value) };
+    btn.disabled = true; btn.textContent = '저장 중…';
+    const x = await post(body, body.model + ' ' + body.part + ' 단가를 수정했습니다.');
+    if (!x) { btn.disabled = false; btn.textContent = '수정'; return; }
+    const nr = (D.price || []).find((v) => String(v.id) === String(r.id));
+    const same = (a, b) => (a == null || a === '' ? null : Number(a)) === (b == null || b === '' ? null : Number(b));
+    if (nr && same(nr.price, body.price) && same(nr.labor, body.labor) && nr.part === body.part && nr.model === body.model) { S.saved = { id: r.id, at: Date.now() }; if (body.model !== S.model) S.model = body.model; }
+    else toast('저장 후 확인한 값이 다릅니다. 새로고침 후 다시 확인해 주세요.');
+    renderPrice(); setTimeout(renderPrice, 2600);
+  };
+  const recent = S.saved && Date.now() - S.saved.at < 2500 ? String(S.saved.id) : '';
+  $('priceRows').replaceChildren(...rows.map((r) => { const tr = el('tr', String(r.id) === recent ? 'row-saved' : ''); const pr = r.price == null ? null : Number(r.price), lb = r.labor == null ? null : Number(r.labor);
     if (EDIT && r.id) {
-      const mc = el('td'); const ms = el('select', 'pm-sel'); ms.setAttribute('aria-label', r.part + ' 차종'); ms.replaceChildren(...models.map((m) => el('option', '', m))); ms.value = r.model;
-      ms.addEventListener('change', () => { const to = ms.value; save(r, { model: to }, r.part + ' → ' + to + ' 차종으로 옮겼습니다.', ms); }); mc.appendChild(ms); tr.appendChild(mc);
-      const pc = el('td'); const pi = el('input', 'pn-in'); pi.type = 'text'; pi.value = r.part || ''; pi.setAttribute('aria-label', '부품명');
-      pi.addEventListener('change', () => { const v = pi.value.trim(); if (!v) { pi.value = r.part; return; } save(r, { part: v }, '부품명을 “' + v + '”(으)로 바꿨습니다.', pi); }); pc.appendChild(pi); tr.appendChild(pc);
-      const a = el('td', 'n'); a.appendChild(numIn(r, 'price')); tr.appendChild(a); const b = el('td', 'n'); b.appendChild(numIn(r, 'labor')); tr.appendChild(b);
-    } else { td(tr, r.model); td(tr, r.part); td(tr, won(pr), 'n'); td(tr, won(lb), 'n'); }
-    td(tr, pr == null && lb == null ? '—' : won((pr || 0) + (lb || 0)), 'n');
-    const dc = el('td'); if (EDIT && r.id) { const b = el('button', 'btn del', '삭제'); b.addEventListener('click', () => confirmBox('부품 단가를 삭제할까요?', r.model + ' · ' + r.part + ' 단가를 단가표에서 지웁니다. 다시 쓰려면 새로 등록해야 합니다.', () => post({ action: 'del_price', id: r.id }, r.part + ' 단가를 삭제했습니다.').then(renderPrice))); dc.appendChild(b); } tr.appendChild(dc);
+      const f = {};
+      const mc = el('td'); f.model = el('select', 'pm-sel'); f.model.setAttribute('aria-label', r.part + ' 차종'); f.model.replaceChildren(...models.map((m) => el('option', '', m))); f.model.value = r.model; mc.appendChild(f.model); tr.appendChild(mc);
+      const pc = el('td'); f.part = el('input', 'pn-in'); f.part.type = 'text'; f.part.value = r.part || ''; f.part.setAttribute('aria-label', '부품명'); pc.appendChild(f.part); tr.appendChild(pc);
+      const money = (k) => { const inp = el('input', 'num-in money'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = r[k] == null || r[k] === '' ? '' : fmt(r[k]); inp.setAttribute('aria-label', r.part + (k === 'price' ? ' 부품가' : ' 공임')); return inp; };
+      f.price = money('price'); f.labor = money('labor');
+      const a = el('td', 'n'); a.appendChild(f.price); tr.appendChild(a); const b = el('td', 'n'); b.appendChild(f.labor); tr.appendChild(b);
+      const sumTd = el('td', 'n', pr == null && lb == null ? '—' : won((pr || 0) + (lb || 0))); tr.appendChild(sumTd);
+      const dc = el('td'); dc.style.whiteSpace = 'nowrap';
+      const sv = el('button', 'btn pr-save', String(r.id) === recent ? '저장됨 ✓' : '수정'); sv.type = 'button'; sv.disabled = true; if (String(r.id) === recent) sv.classList.add('done');
+      const dirty = () => {
+        const changed = f.model.value !== r.model || f.part.value.trim() !== (r.part || '') || unmoney(f.price.value) !== (r.price == null || r.price === '' ? null : Number(r.price)) || unmoney(f.labor.value) !== (r.labor == null || r.labor === '' ? null : Number(r.labor));
+        sv.disabled = !changed; sv.classList.remove('done'); sv.textContent = '수정'; tr.classList.toggle('row-dirty', changed); tr.classList.remove('row-saved');
+        const p2 = unmoney(f.price.value), l2 = unmoney(f.labor.value); sumTd.textContent = p2 == null && l2 == null ? '—' : won((p2 || 0) + (l2 || 0));
+      };
+      [f.model, f.part, f.price, f.labor].forEach((i) => { i.addEventListener('input', dirty); i.addEventListener('change', dirty); i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !sv.disabled) { e.preventDefault(); sv.click(); } }); });
+      sv.addEventListener('click', () => saveRow(r, f, sv)); dc.appendChild(sv);
+      const del = el('button', 'btn del', '삭제'); del.style.marginLeft = '4px'; del.addEventListener('click', () => confirmBox('부품 단가를 삭제할까요?', r.model + ' · ' + r.part + ' 단가를 단가표에서 지웁니다. 다시 쓰려면 새로 등록해야 합니다.', () => post({ action: 'del_price', id: r.id }, r.part + ' 단가를 삭제했습니다.').then(renderPrice))); dc.appendChild(del);
+      tr.appendChild(dc);
+    } else { td(tr, r.model); td(tr, r.part); td(tr, won(pr), 'n'); td(tr, won(lb), 'n'); td(tr, pr == null && lb == null ? '—' : won((pr || 0) + (lb || 0)), 'n'); tr.appendChild(el('td')); }
     return tr; }));
   if (!rows.length) { const tr = el('tr'); const c = el('td', 'muted', q ? '검색 결과가 없습니다.' : S.model + ' 단가가 아직 없습니다. 아래 \'새 부품 등록\'에서 추가하세요.'); c.colSpan = 6; tr.appendChild(c); $('priceRows').replaceChildren(tr); }
   $('addForm').hidden = !EDIT;
