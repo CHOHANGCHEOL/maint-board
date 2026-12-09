@@ -24,7 +24,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, 'data')
 PAGE = os.path.join(os.path.dirname(BASE), 'index.html')
 CMS_NAMES = ['prep_list', 'prep_parts', 'relist', 'materials', 'trend', 'returns_unreg', 'returns',
-             'ret_summary', 'ret_model', 'boxes_m', 'crossbars_m']
+             'ret_summary', 'ret_model', 'boxes_m', 'crossbars_m', 'm_kind', 'm_model', 'm_used', 'm_cancel']
 EDIT_NAMES = ['price', 'hidden', 'unreg_status']
 D_LINE = re.compile(r'^const D = (.*);$', re.M)
 UPD_SPAN = re.compile(r'(<span id="upd">)[^<]*(</span>)')
