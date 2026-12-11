@@ -16,8 +16,6 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root { --fg:#1f2328; --muted:#656d76; --bg:#ffffff; --panel:#f6f8fa; --line:#d8dee4; --ok:#1a7f37; --warn:#bf8700; --bad:#cf222e; --c0:#2f6fde; --c1:#e5822b; --c2:#7a5af5; }
-@media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --muted:#8d96a0; --bg:#0d1117; --panel:#161b22; --line:#30363d; --ok:#3fb950; --warn:#d29922; --bad:#f85149; } }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: var(--fg); background: var(--bg); font-size: 14px; }
 .wrap { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; }
@@ -201,14 +199,13 @@ footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
 details.hid summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
 
 /* ===== 테마: 웜그레이 + 코발트 포인트 (2026-11-30) ===== */
-:root, :root:not(.x) { --fg:#111318; --muted:#6B7078; --bg:#F6F6F4; --panel:#FFFFFF; --line:#E6E4DF; --ok:#0E9F6E; --warn:#D97706; --bad:#E5484D; --c0:#2F5BFF; --c1:#FF8A3D; --c2:#8B5CF6; color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root { --fg:#111318; --muted:#6B7078; --bg:#F6F6F4; --panel:#FFFFFF; --line:#E6E4DF; --ok:#0E9F6E; --warn:#D97706; --bad:#E5484D; } }
+:root, :root:not(.x) { --fg:#111318; --muted:#6B7078; --bg:#F6F6F4; --panel:#FFFFFF; --line:#E6E4DF; --ok:#0E9F6E; --warn:#D97706; --bad:#E5484D; --c0:#2F5BFF; --c1:#FF8A3D; --c2:#8B5CF6; --track:#ECEBE7; --brand-tint:#E8EDFF; --brand-ink:#1E3FBF; --ok-tint:#DDF7EC; --ok-ink:#05603F; --warn-tint:#FFF3DC; --warn-line:#F0A21B; --warn-ink:#8A4B00; --bad-tint:#FDECEC; --bad-ink:#B42328; color-scheme: light; }
 body { font-size: 15px; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
 .wrap { padding: 0 24px 48px; }
 header { background: rgba(246,246,244,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 18px 0 12px; }
 h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
 .sub { font-size: 13px; margin: 6px 0 12px; }
-.tabs { gap: 6px; padding: 4px; background: #ECEBE7; border-radius: 999px; width: fit-content; max-width: 100%; }
+.tabs { gap: 6px; padding: 4px; background: var(--track); border-radius: 999px; width: fit-content; max-width: 100%; }
 .tab { padding: 8px 18px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .tab:hover { color: var(--fg); }
 .tab.on { background: var(--c0); color: #fff; border: 0; box-shadow: 0 2px 8px rgba(47,91,255,.28); }
@@ -227,25 +224,26 @@ table { font-size: 14px; }
 th, td { padding: 10px 10px; border-bottom: 1px solid #EFEDE9; }
 th { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--panel); letter-spacing: .02em; }
 tbody tr:hover td { background: #FAFAF8; }
-.warn { color: var(--bad); font-weight: 700; }
+.warn { color: var(--bad-ink); font-weight: 700; }
 .chip { font-size: 13px; padding: 5px 12px; font-weight: 600; }
 .chip.on { background: var(--fg); border-color: var(--fg); color: #fff; }
 .btn { font-size: 13px; padding: 6px 12px; border-radius: 8px; font-weight: 600; background: #fff; }
 .btn.est, .btn.estamt { border-color: var(--c0); color: var(--c0); }
 .btn.estamt { background: #EEF2FF; }
 .btn.del { background: #FDECEC; border-color: #F5C2C3; color: #C9353A; }
-.btn.danger { background: var(--c0); border-color: var(--c0); color: #fff; }
+.btn.danger { background: var(--bad-ink); border-color: var(--bad-ink); color: #fff; }
 #reload { background: var(--c0); border-color: var(--c0); color: #fff; padding: 8px 16px; }
 .conn { font-size: 12px; font-weight: 600; padding: 4px 10px; background: #fff; }
-.conn.ok { color: var(--ok); border-color: #A7E3CB; background: #ECFDF5; }
+.conn.ok { color: var(--ok-ink); border-color: #A7E3CB; background: #ECFDF5; }
+.conn.bad { color: var(--bad-ink); border-color: var(--bad); background: var(--bad-tint); }
 .stsel { font-size: 13px !important; font-weight: 700 !important; padding: 5px 10px !important; border-radius: 999px !important; border-width: 1.5px !important; }
-.stsel.st-입고예정 { background: #E8EDFF !important; border-color: #2F5BFF !important; color: #1E3FBF !important; }
-.stsel.st-작업대기 { background: #FFF3DC !important; border-color: #F0A21B !important; color: #8A4B00 !important; }
-.stsel.st-작업중 { background: #DDF7EC !important; border-color: #0E9F6E !important; color: #05603F !important; }
+.stsel.st-입고예정 { background: var(--brand-tint) !important; border-color: #2F5BFF !important; color: var(--brand-ink) !important; }
+.stsel.st-작업대기 { background: var(--warn-tint) !important; border-color: var(--warn-line) !important; color: var(--warn-ink) !important; }
+.stsel.st-작업중 { background: var(--ok-tint) !important; border-color: #0E9F6E !important; color: var(--ok-ink) !important; }
 .badge { border-radius: 999px; }
-.badge.st-입고예정 { background: #E8EDFF; border-color: #2F5BFF; color: #1E3FBF; }
-.badge.st-작업대기 { background: #FFF3DC; border-color: #F0A21B; color: #8A4B00; }
-.badge.st-작업중 { background: #DDF7EC; border-color: #0E9F6E; color: #05603F; }
+.badge.st-입고예정 { background: var(--brand-tint); border-color: #2F5BFF; color: var(--brand-ink); }
+.badge.st-작업대기 { background: var(--warn-tint); border-color: var(--warn-line); color: var(--warn-ink); }
+.badge.st-작업중 { background: var(--ok-tint); border-color: #0E9F6E; color: var(--ok-ink); }
 .car { border-radius: 14px; padding: 16px; font-size: 13px; }
 .car .t b { font-size: 16px; }
 @media (max-width: 640px) {
@@ -272,8 +270,8 @@ tbody tr:hover td { background: #FAFAF8; }
 .car .tt .tm { font-size: 13px; color: var(--muted); font-weight: 600; }
 .rbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1; }
 .rbadge.rs-go { background: #2F5BFF; color: #fff; }
-.rbadge.rs-rsv { background: #FFF3DC; color: #8A4B00; box-shadow: inset 0 0 0 1.5px #F0A21B; }
-.rbadge.rs-wait { background: #DDF7EC; color: #05603F; box-shadow: inset 0 0 0 1.5px #0E9F6E; }
+.rbadge.rs-rsv { background: var(--warn-tint); color: var(--warn-ink); box-shadow: inset 0 0 0 1.5px var(--warn-line); }
+.rbadge.rs-wait { background: var(--ok-tint); color: var(--ok-ink); box-shadow: inset 0 0 0 1.5px #0E9F6E; }
 .car dl { grid-template-columns: 64px 1fr; row-gap: 4px; }
 .num-in.money { width: 120px; }
 .est-msg { max-width: 820px; margin: -2px auto 10px; padding: 8px 12px; border-radius: 8px; background: #111318; color: #fff; font-size: 13px; font-weight: 600; }
@@ -316,9 +314,9 @@ body.printing .est-x { display: none !important; }
 .paper .ep-items th, .paper .ep-items td { border: 0; border-bottom: 1px solid #ECEDF0; padding: 11px 8px; background: transparent; text-align: left; }
 .paper .ep-items th { color: #6B6F7A; font-size: 12px; font-weight: 600; border-bottom: 1px solid #14161B; }
 .paper .ep-items .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.paper .ep-items .ep-no { color: #9A9EA8; }
+.paper .ep-items .ep-no { color: #6B6F7A; }
 .paper .ep-items .ep-amt { font-weight: 700; }
-.paper .ep-items .ep-empty td { color: #9A9EA8; text-align: center; padding: 18px 8px; }
+.paper .ep-items .ep-empty td { color: #6B6F7A; text-align: center; padding: 18px 8px; }
 .ep-sum { margin-left: auto; width: min(360px, 100%); padding-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .ep-line { display: flex; justify-content: space-between; color: #4B4F59; font-variant-numeric: tabular-nums; }
 .ep-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; padding: 14px 16px; border-radius: 12px; background: #EEF2FF; }
@@ -329,7 +327,7 @@ body.printing .est-x { display: none !important; }
 .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; border-radius: 10px; padding: 10px 12px; min-height: 70px; }
 .paper input.inl { border: 0; border-bottom: 1px solid #DADCE2; padding: 4px 2px; }
 .paper input.inl:focus, .paper textarea.inl:focus { outline: none; border-color: #2F5BFF; }
-.ep-note { margin: 16px 0 0; color: #9A9EA8; font-size: 12px; line-height: 1.6; }
+.ep-note { margin: 16px 0 0; color: #6B6F7A; font-size: 12px; line-height: 1.6; }
 body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
 @media (max-width: 600px) {
   .paper { padding: 22px 16px 18px; font-size: 13px; }
@@ -392,7 +390,7 @@ body.printing .paper .ep-memo textarea.inl { border: 1px solid #E6E7EB; }
 .mail-photo-add { font-size: 13px; font-weight: 700; color: var(--c0); border: 1px dashed var(--c0); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
 .mail-photos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .mail-photos:empty { display: none; }
-.mail-ph { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #ECEBE7; }
+.mail-ph { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--track); }
 .mail-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mail-ph button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
 .mail-ph.busy::after { content: "처리 중"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #6B6F7A; }
@@ -411,7 +409,7 @@ tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 .m-card-h h2 { margin-bottom: 4px; }
 .m-card-t { display: flex; gap: 2px; flex: none; }
 .m-ic { width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
-.m-ic:hover:not(:disabled) { background: #ECEBE7; color: var(--fg); }
+.m-ic:hover:not(:disabled) { background: var(--track); color: var(--fg); }
 .m-ic:disabled { opacity: .3; cursor: default; }
 .m-empty { color: var(--muted); text-align: center; padding: 40px 20px; }
 .m-pick { width: min(560px, 94vw); max-height: 86vh; overflow: auto; }
@@ -703,13 +701,13 @@ const MW = {
   cross: { t: '크로스바 종류별', d: '선택한 달의 크로스바 차종·색상별 수량', note: '차종을 누르면 색상별 수량이 펼쳐집니다.', draw: (box) => cbChart(box, D.crossbars_m.filter((r) => r.month === S.ym), 'qty', S.cbOpen, 'var(--c1)', renderMonthly) },
   model_month: { t: '차종별 출고', d: '선택한 달에 출고된 차종별 대수 (신차·중고·연장 포함)', draw: (box) => hbars(box, byModelIn(D.m_model || [], S.ym), (r) => r.model, [{ k: 'cnt', n: '대수' }]) },
   kind_month: { t: '출고 구분', d: '선택한 달의 신차·중고·연장 출고 대수', draw: (box) => { const rows = ['신차', '중고', '연장'].map((k) => ({ kind: k, cnt: (D.m_kind || []).filter((r) => r.month === S.ym && r.kind === k).reduce((a, r) => a + r.cnt, 0) })); hbars(box, rows.some((r) => r.cnt) ? rows : [], (r) => r.kind, [{ k: 'cnt', n: '대수' }], { empty: '이 달에는 출고 기록이 없습니다.' }); } },
-  kind_trend: { t: '출고 구분 추이', d: '최근 12개월 신차·중고·연장을 쌓아서 비교', trend: true, legend: [['신차', 'var(--c0)'], ['중고', '#0E9F6E'], ['연장', '#F28C38']],
-    draw: (box) => vbars(box, T12().map((m) => { const o = { month: m }; ['신차', '중고', '연장'].forEach((k) => { o[k] = (D.m_kind || []).filter((r) => r.month === m && r.kind === k).reduce((a, r) => a + r.cnt, 0); }); return o; }), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: '신차', n: '신차', c: 'var(--c0)' }, { k: '중고', n: '중고', c: '#0E9F6E' }, { k: '연장', n: '연장', c: '#F28C38' }], (r) => r.month === S.ym, pickMonth) },
-  used_trend: { t: '중고차 출고 추이', d: '최근 12개월 중고차 출고 대수', trend: true, draw: (box) => vbars(box, monthRows(sumBy((D.m_kind || []).filter((r) => r.kind === '중고'), (r) => r.month), 'cnt'), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'cnt', n: '중고 출고', c: '#0E9F6E' }], (r) => r.month === S.ym, pickMonth) },
-  used_model: { t: '중고차 차종별', d: '선택한 달에 출고된 중고차 차종별 대수', draw: (box) => hbars(box, byModelIn(D.m_used || [], S.ym), (r) => r.model, [{ k: 'cnt', n: '대수', c: '#0E9F6E' }], { empty: '이 달에는 중고차 출고가 없습니다.' }) },
-  ext_trend: { t: '연장 계약 추이', d: '최근 12개월 연장 계약 출고 건수', trend: true, draw: (box) => vbars(box, monthRows(sumBy((D.m_kind || []).filter((r) => r.kind === '연장'), (r) => r.month), 'cnt'), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'cnt', n: '연장', c: '#F28C38' }], (r) => r.month === S.ym, pickMonth) },
-  cancel_trend: { t: '중도해지 추이', d: '최근 12개월 중도해지 건수 (해지일 기준)', trend: true, draw: (box) => vbars(box, monthRows(sumBy(D.m_cancel || [], (r) => r.month), 'cnt'), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'cnt', n: '중도해지', c: '#E5484D' }], (r) => r.month === S.ym, pickMonth) },
-  cancel_model: { t: '중도해지 차종별', d: '선택한 달에 중도해지된 차종별 건수', draw: (box) => hbars(box, byModelIn(D.m_cancel || [], S.ym), (r) => r.model, [{ k: 'cnt', n: '건수', c: '#E5484D' }], { empty: '이 달에는 중도해지가 없습니다.' }) },
+  kind_trend: { t: '출고 구분 추이', d: '최근 12개월 신차·중고·연장을 쌓아서 비교', trend: true, legend: [['신차', 'var(--c0)'], ['중고', 'var(--ok)'], ['연장', 'var(--c1)']],
+    draw: (box) => vbars(box, T12().map((m) => { const o = { month: m }; ['신차', '중고', '연장'].forEach((k) => { o[k] = (D.m_kind || []).filter((r) => r.month === m && r.kind === k).reduce((a, r) => a + r.cnt, 0); }); return o; }), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: '신차', n: '신차', c: 'var(--c0)' }, { k: '중고', n: '중고', c: 'var(--ok)' }, { k: '연장', n: '연장', c: 'var(--c1)' }], (r) => r.month === S.ym, pickMonth) },
+  used_trend: { t: '중고차 출고 추이', d: '최근 12개월 중고차 출고 대수', trend: true, draw: (box) => vbars(box, monthRows(sumBy((D.m_kind || []).filter((r) => r.kind === '중고'), (r) => r.month), 'cnt'), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'cnt', n: '중고 출고', c: 'var(--ok)' }], (r) => r.month === S.ym, pickMonth) },
+  used_model: { t: '중고차 차종별', d: '선택한 달에 출고된 중고차 차종별 대수', draw: (box) => hbars(box, byModelIn(D.m_used || [], S.ym), (r) => r.model, [{ k: 'cnt', n: '대수', c: 'var(--ok)' }], { empty: '이 달에는 중고차 출고가 없습니다.' }) },
+  ext_trend: { t: '연장 계약 추이', d: '최근 12개월 연장 계약 출고 건수', trend: true, draw: (box) => vbars(box, monthRows(sumBy((D.m_kind || []).filter((r) => r.kind === '연장'), (r) => r.month), 'cnt'), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'cnt', n: '연장', c: 'var(--c1)' }], (r) => r.month === S.ym, pickMonth) },
+  cancel_trend: { t: '중도해지 추이', d: '최근 12개월 중도해지 건수 (해지일 기준)', trend: true, draw: (box) => vbars(box, monthRows(sumBy(D.m_cancel || [], (r) => r.month), 'cnt'), 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'cnt', n: '중도해지', c: 'var(--bad)' }], (r) => r.month === S.ym, pickMonth) },
+  cancel_model: { t: '중도해지 차종별', d: '선택한 달에 중도해지된 차종별 건수', draw: (box) => hbars(box, byModelIn(D.m_cancel || [], S.ym), (r) => r.model, [{ k: 'cnt', n: '건수', c: 'var(--bad)' }], { empty: '이 달에는 중도해지가 없습니다.' }) },
 };
 function mwDef(id) {
   if (id.startsWith('model_trend:')) { const m = id.slice(12); return { t: m + ' 출고 추이', d: '', trend: true, draw: (box) => vbars(box, monthRows(sumBy((D.m_model || []).filter((r) => r.model === m), (r) => r.month), 'cnt'), 'month', (x) => x.slice(2).replace('-', '.'), [{ k: 'cnt', n: m }], (r) => r.month === S.ym, pickMonth) }; }
