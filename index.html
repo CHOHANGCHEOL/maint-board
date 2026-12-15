@@ -422,6 +422,19 @@ tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 .m-param { grid-column: 1 / -1; cursor: default; }
 .m-param select { margin-top: 6px; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 @media (max-width: 600px) { .m-list { grid-template-columns: minmax(0, 1fr); } }
+/* 직원 현황 (맨 아래 대시보드) */
+.sd { display: flex; gap: 18px; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
+.sd-nav { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; align-self: flex-start; position: sticky; top: 140px; }
+.sd-ic { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; position: relative; }
+.sd-ic span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sd-ic:hover, .sd-ic:focus-visible { background: var(--brand-tint); color: var(--brand-ink); }
+.sd-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.sd-main > h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+.sd-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
+#sdKpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#sdKpis .card .v.blank { color: var(--muted); font-size: 24px; font-weight: 600; }
+@media (max-width: 900px) { .sd-grid { grid-template-columns: minmax(0, 1fr); } #sdKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .sd { flex-direction: column; } .sd-nav { flex-direction: row; justify-content: space-between; position: static; align-self: stretch; } }
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -530,6 +543,17 @@ tbody tr { animation: mbFade .3s ease both; }
   <div class="est-tools"><strong>수리 견적서</strong><div class="est-acts"><button class="btn" id="estReset">선택 초기화</button><button class="btn" id="estSave" style="font-weight:700;border-color:var(--c0)">견적 저장</button><button class="btn" id="estMail" style="font-weight:700">메일 보내기</button><button class="btn danger" id="estPrint">저장 후 인쇄 / PDF</button></div></div>
 </div>
 <footer>집계 기준: 출고 준비는 오늘부터 7일 내 출고 예정 계약, 중도반납은 인수형 계약(자차리스·연장 제외), 월별 출고의 위쪽 숫자·신차 추이·배달통·크로스바는 신차 출고완료 기준이고, 차종별·출고 구분은 신차·중고·연장을 모두 포함하며, 중도해지는 해지일 기준입니다. 새로고침을 누르면 CMS에서 최신 값을 다시 불러옵니다.</footer>
+<section class="sd" id="staffDash" aria-labelledby="sdTitle">
+  <nav class="sd-nav" aria-label="현황판 메뉴"><button type="button" class="sd-ic" data-go="prep" title="출고 준비" aria-label="출고 준비 화면으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg><span>출고 준비</span></button><button type="button" class="sd-ic" data-go="returns" title="반납·재리스" aria-label="반납·재리스 화면으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg><span>반납·재리스</span></button><button type="button" class="sd-ic" data-go="parts" title="부자재 소요" aria-label="부자재 소요 화면으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/><path d="M12 12v8"/></svg><span>부자재 소요</span></button><button type="button" class="sd-ic" data-go="monthly" title="월별 출고" aria-label="월별 출고 화면으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span>월별 출고</span></button><button type="button" class="sd-ic" data-go="price" title="부품·공임 단가" aria-label="부품·공임 단가 화면으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h9l7 7-9 9-7-7z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg><span>부품·공임 단가</span></button></nav>
+  <div class="sd-main">
+    <h2 id="sdTitle">직원 현황</h2>
+    <div class="kpis" id="sdKpis"></div>
+    <div class="sd-grid">
+      <div class="panel"><h2>신차 출고 추이 (최근 12개월)</h2><p>막대를 누르면 월별 출고 화면에서 그 달을 엽니다.</p><div id="sdTrend"></div></div>
+      <div class="panel"><h2>최근 문의</h2><p>문의 데이터가 아직 연결되지 않았습니다.</p><div class="tw"><table><thead><tr><th>접수일</th><th>고객</th><th>내용</th><th>상태</th></tr></thead><tbody><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr></tbody></table></div></div>
+    </div>
+  </div>
+</section>
 </div>
 
 <script>
@@ -870,7 +894,7 @@ function applyCms(c) {
   D.meta.today = kstDate(0); D.meta.tomorrow = kstDate(1);
   if (c.updated) D.meta.updated = c.updated;
   $('upd').textContent = D.meta.updated;
-  renderPrep(); renderParts(); renderMonthly();
+  renderPrep(); renderParts(); renderMonthly(); renderStaffDash();
   return true;
 }
 function apply(x) {
@@ -1164,6 +1188,16 @@ normModels();
 renderPrep(); renderReturns(); renderParts(); renderMonthly(); renderPrice();
 loadEdits();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* 직원 현황: 가진 숫자만 쓰고, 없는 값은 [빈칸] */
+function renderStaffDash() {
+  const T = [...D.trend].sort((a, b) => a.month.localeCompare(b.month)), last = T[T.length - 1] || {};
+  kpis($('sdKpis'), [['7일 내 출고 예정', D.prep_list.length, '오늘 포함 8일'], ['매물 미등록 반납', D.returns_unreg.length, '재리스 매물 등록 전'], ['이번 달 신차 출고', last.total_cnt, last.month ? ymText(last.month) + ' 기준' : ''], ['신규 문의', null, '문의 데이터 미연결']]);
+  const v = $('sdKpis').lastElementChild.querySelector('.v'); v.textContent = '[빈칸]'; v.classList.add('blank');
+  vbars($('sdTrend'), T, 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'total_cnt', n: '신차 출고' }], (r) => r.month === last.month, (r) => { S.ym = r.month; document.querySelector('.tab[data-t="monthly"]').click(); renderMonthly(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+}
+document.querySelectorAll('.sd-ic').forEach((b) => b.addEventListener('click', () => { const t = document.querySelector('.tab[data-t="' + b.dataset.go + '"]'); if (t) t.click(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+renderStaffDash();
 </script>
 </body>
 </html>
