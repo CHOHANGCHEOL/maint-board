@@ -452,6 +452,28 @@ tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 .sd-inq { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
 .sd-inq th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--line); }
 .sd-inq td { padding: 12px 8px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.sd-cell.link { cursor: pointer; transition: background-color .15s; }
+.sd-cell.link:hover { background: var(--bg); }
+.sd-cell.link:focus-visible { outline: 2px solid var(--c0); outline-offset: -2px; }
+.sd-cell.link dt::after { content: ' 보기'; color: var(--c0); opacity: 0; transition: opacity .15s; }
+.sd-cell.link:hover dt::after, .sd-cell.link:focus-visible dt::after { opacity: 1; }
+.sdc-plot { position: relative; height: 232px; display: flex; align-items: stretch; gap: 8px; padding-top: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+.sdc-col { position: relative; flex: 1; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+.sdc-bar { position: absolute; left: 12%; right: 12%; bottom: 0; background: #D9E1FF; border-radius: 6px 6px 0 0; transition: background-color .15s; }
+.sdc-col:hover .sdc-bar, .sdc-col:focus-visible .sdc-bar { background: #B9C8FF; }
+.sdc-col:focus-visible { outline: 2px solid var(--c0); outline-offset: 2px; border-radius: 6px; }
+.sdc-col.live .sdc-bar { background: var(--c0); }
+.sdc-ghost { position: absolute; left: 12%; right: 12%; bottom: 0; border: 1.5px dashed var(--c0); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.sdc-v { position: absolute; left: -6px; right: -6px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sdc-col.live .sdc-v { color: var(--brand-ink); font-weight: 800; font-size: 13px; }
+.sdc-x { position: absolute; left: -4px; right: -4px; top: calc(100% + 6px); text-align: center; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sdc-col.live .sdc-x { color: var(--fg); font-weight: 700; }
+.sdc-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #A9ADB5; pointer-events: none; z-index: 1; }
+.sdc-avg span { position: absolute; right: 0; top: -18px; font-size: 11px; color: var(--muted); background: var(--panel); padding: 0 0 0 6px; }
+.sdc-note { margin: 0; font-size: 12px; color: var(--muted); }
+.sdc-v .s, .sdc-x .s { display: none; }
+@media (max-width: 600px) { .sdc-v .f, .sdc-x .f { display: none; } .sdc-v .s, .sdc-x .s { display: inline; } .sdc-plot { gap: 3px; height: 200px; } .sdc-v { font-size: 10px; } .sdc-col.live .sdc-v { font-size: 11px; } .sdc-x { font-size: 10px; } }
+@media (prefers-reduced-motion: reduce) { .sd-cell.link, .sd-cell.link dt::after, .sdc-bar { transition: none; } }
 @media (max-width: 1000px) { .sd-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sd-cell:nth-child(3) { border-left: 0; } .sd-cell:nth-child(n+3) { border-top: 1px solid var(--line); } .sd-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .sd { flex-direction: column; gap: 16px; }
@@ -573,7 +595,7 @@ tbody tr { animation: mbFade .3s ease both; }
     <div class="sd-head"><h2 id="sdTitle">직원 현황</h2><span class="sd-asof" id="sdAsof"></span></div>
     <dl class="sd-strip" id="sdStrip"></dl>
     <div class="sd-grid">
-      <div class="sd-box"><h3>신차 출고 추이</h3><p>최근 12개월. 막대를 누르면 월별 출고 화면에서 그 달을 엽니다.</p><div id="sdTrend"></div></div>
+      <div class="sd-box"><h3>신차 출고 추이</h3><p>최근 12개월. 막대를 누르면 월별 출고 화면에서 그 달을 엽니다.</p><div class="sdc" id="sdTrend"></div></div>
       <div class="sd-box"><h3>최근 문의</h3><p>문의 데이터를 연결하면 최근 문의가 여기 보입니다.</p><table class="sd-inq"><colgroup><col style="width:20%"><col style="width:20%"><col><col style="width:16%"></colgroup><thead><tr><th>접수일</th><th>고객</th><th>내용</th><th>상태</th></tr></thead><tbody><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr></tbody></table></div>
     </div>
   </div>
@@ -1223,8 +1245,33 @@ function renderStaffDash() {
   const T = [...D.trend].sort((a, b) => a.month.localeCompare(b.month)), last = T[T.length - 1] || {};
   $('sdAsof').textContent = 'CMS ' + D.meta.updated + ' 기준';
   const cells = [['7일 내 출고 예정', D.prep_list.length, '대', '오늘 포함 8일'], ['매물 미등록 반납', D.returns_unreg.length, '대', '재리스 매물 등록 전'], ['이번 달 신차 출고', last.total_cnt, '대', last.month === curYm() ? upToText() + ' 집계' : ymText(last.month || '')], ['신규 문의', null, '건', '문의 데이터 미연결']];
-  $('sdStrip').replaceChildren(...cells.map(([l, v, u, sub]) => { const c = el('div', 'sd-cell' + (v == null ? ' blank' : '')); const dd = el('dd'); dd.append(el('span', 'sd-num', v == null ? '[빈칸]' : fmt(v))); if (v != null) dd.append(el('span', 'sd-unit', u)); c.append(el('dt', '', l), dd, el('div', 'sd-sub', sub)); return c; }));
-  vbars($('sdTrend'), T, 'month', (m) => m.slice(2).replace('-', '.'), [{ k: 'total_cnt', n: '신차 출고' }], (r) => r.month === last.month, (r) => { S.ym = r.month; document.querySelector('.tab[data-t="monthly"]').click(); renderMonthly(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  const go = ['prep', 'returns', 'monthly', ''];
+  $('sdStrip').replaceChildren(...cells.map(([l, v, u, sub], i) => { const c = el('div', 'sd-cell' + (v == null ? ' blank' : '') + (go[i] ? ' link' : '')); if (go[i]) { c.tabIndex = 0; c.setAttribute('role', 'link'); c.setAttribute('aria-label', l + ' ' + (v == null ? '' : v + u) + ', ' + sub + '. 화면 열기'); const open = () => { document.querySelector('.tab[data-t="' + go[i] + '"]').click(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; c.addEventListener('click', open); c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }); } const dd = el('dd'); dd.append(el('span', 'sd-num', v == null ? '[빈칸]' : fmt(v))); if (v != null) dd.append(el('span', 'sd-unit', u)); c.append(el('dt', '', l), dd, el('div', 'sd-sub', sub)); return c; }));
+  sdChart($('sdTrend'), T);
+}
+/* 신차 출고 추이: 진행 중인 달은 지난달 높이의 윤곽선 안에 지금까지를 채움, 점선은 다 끝난 달들의 평균 */
+function sdChart(box, T) {
+  if (!T.length) { box.replaceChildren(el('div', 'empty', '기록이 없습니다.')); return; }
+  const cur = curYm(), done = T.filter((r) => r.month !== cur), prev = done[done.length - 1];
+  const avg = done.length ? Math.round(done.reduce((a, r) => a + (Number(r.total_cnt) || 0), 0) / done.length) : 0;
+  const max = Math.max(...T.map((r) => Number(r.total_cnt) || 0), prev ? Number(prev.total_cnt) : 0, avg, 1) * 1.08;
+  const plot = el('div', 'sdc-plot');
+  if (avg) { const ln = el('div', 'sdc-avg'); ln.style.bottom = (avg / max * 100) + '%'; ln.append(el('span', '', '월평균 ' + fmt(avg))); plot.appendChild(ln); }
+  T.forEach((r) => {
+    const v = Number(r.total_cnt) || 0, live = r.month === cur;
+    const b = el('button', 'sdc-col' + (live ? ' live' : '')); b.type = 'button';
+    b.setAttribute('aria-label', ymText(r.month) + ' 신차 출고 ' + v + '대' + (live ? ', ' + upToText() + ' 집계' : '') + '. 월별 출고에서 열기');
+    const bar = el('div', 'sdc-bar');
+    if (live && prev) { const g = el('div', 'sdc-ghost'); g.style.height = (prev.total_cnt / max * 100) + '%'; b.appendChild(g); }
+    bar.style.height = (v / max * 100) + '%';
+    const lab = el('div', 'sdc-v'); lab.append(el('span', 'f', live && prev ? fmt(v) + ' / ' + fmt(prev.total_cnt) : fmt(v)), el('span', 's', fmt(v)));
+    lab.style.bottom = 'calc(' + (Math.max(v, live && prev ? prev.total_cnt : 0) / max * 100) + '% + 4px)';
+    const x = el('div', 'sdc-x'); x.append(el('span', 'f', r.month.slice(2).replace('-', '.')), el('span', 's', +r.month.slice(5) + '월')); b.append(bar, lab, x);
+    b.addEventListener('click', () => { S.ym = r.month; document.querySelector('.tab[data-t="monthly"]').click(); renderMonthly(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    plot.appendChild(b);
+  });
+  const note = prev && T.some((r) => r.month === cur) ? el('p', 'sdc-note', ymText(cur) + '은 ' + upToText() + ' 집계예요. 윤곽선은 지난달(' + ymText(prev.month) + ') ' + fmt(prev.total_cnt) + '대 높이입니다.') : null;
+  box.replaceChildren(...(note ? [plot, note] : [plot]));
 }
 document.querySelectorAll('.sd-go').forEach((b) => b.addEventListener('click', () => { const t = document.querySelector('.tab[data-t="' + b.dataset.go + '"]'); if (t) t.click(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
 renderStaffDash();
