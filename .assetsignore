@@ -1,0 +1,12 @@
+# Cloudflare에 올리지 않을 파일 (현황판 화면에 필요한 것만 남김)
+.git
+.gitignore
+.assetsignore
+.wrangler
+node_modules
+wrangler.json
+wrangler.jsonc
+wrangler.toml
+CLAUDE.md
+README.md
+정비실현황판_업로드용
