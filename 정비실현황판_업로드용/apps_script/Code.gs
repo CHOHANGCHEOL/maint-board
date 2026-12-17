@@ -17,6 +17,8 @@
  *   받는 사람은 시트 'staff' 탭(name, title, email, order)에 있는 in-flow.co.kr 직원만 고를 수 있다.
  *   MAIL_ALLOWED_DOMAINS (선택) 허용 도메인, 기본 in-flow.co.kr
  *   MAIL_DAILY_LIMIT     (선택) 하루 최대 발송 수, 기본 50
+ * 접속 키: API_KEY (선택) 를 넣으면 페이지가 같은 키를 보낼 때만 읽기·저장·메일 발송을 받는다.
+ *   비워 두면 키 없이 동작한다. 키는 비공개 저장소의 index.html(API_KEY)에만 둔다.
  *
  * 설치: README의 "Apps Script 배포" 순서를 따르세요.
  */
@@ -165,6 +167,8 @@ function query_(conn, sql) {
 }
 
 // ───── CMS-MCP 서버 경유 조회 ─────
+// 접속 키 확인: 스크립트 속성 API_KEY가 비어 있으면 통과
+function keyOk_(k) { const want = prop_('API_KEY'); return !want || String(k || '') === want; }
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
 
 function mcpHeaders_(sid) {
@@ -497,6 +501,7 @@ function fetchCms_() {
 }
 
 function doGet(e) {
+  if (!keyOk_(e && e.parameter && e.parameter.key)) return out_({ ok: false, error: '접속 키가 맞지 않습니다' });
   const res = all_();
   if (e && e.parameter && e.parameter.refresh) {
     try { res.cms = fetchCms_(); res.refresh = { ok: true }; }
@@ -518,6 +523,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (!keyOk_(b.key)) return out_({ ok: false, error: '접속 키가 맞지 않습니다' });
     const t = now_();
     const extra = {};
     switch (b.action) {
