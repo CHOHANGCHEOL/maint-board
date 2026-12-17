@@ -422,19 +422,22 @@ tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 .m-param { grid-column: 1 / -1; cursor: default; }
 .m-param select { margin-top: 6px; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 @media (max-width: 600px) { .m-list { grid-template-columns: minmax(0, 1fr); } }
+/* 진행 중인 달: 빗금 + 기준일 안내 */
+.vcol.part .stack > div { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.6) 0 3px, transparent 3px 7px); }
+.vnote { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 /* 직원 현황 (맨 아래 대시보드) */
 .sd { display: flex; gap: 18px; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
 .sd-nav { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; align-self: flex-start; position: sticky; top: 140px; }
-.sd-ic { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; position: relative; }
-.sd-ic span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sd-ic { width: 72px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.sd-ic span { font-size: 11px; font-weight: 600; line-height: 1.25; text-align: center; word-break: keep-all; }
 .sd-ic:hover, .sd-ic:focus-visible { background: var(--brand-tint); color: var(--brand-ink); }
 .sd-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-.sd-main > h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+.sd-main > h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
 .sd-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
 #sdKpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #sdKpis .card .v.blank { color: var(--muted); font-size: 24px; font-weight: 600; }
 @media (max-width: 900px) { .sd-grid { grid-template-columns: minmax(0, 1fr); } #sdKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .sd { flex-direction: column; } .sd-nav { flex-direction: row; justify-content: space-between; position: static; align-self: stretch; } }
+@media (max-width: 600px) { .sd { flex-direction: column; } .sd-nav { flex-direction: row; position: static; align-self: stretch; padding: 4px; gap: 2px; } .sd-ic { flex: 1; width: auto; padding: 10px 2px; } .sd-ic svg { display: none; } .sd-ic span { font-size: 12px; } }
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -550,7 +553,7 @@ tbody tr { animation: mbFade .3s ease both; }
     <div class="kpis" id="sdKpis"></div>
     <div class="sd-grid">
       <div class="panel"><h2>신차 출고 추이 (최근 12개월)</h2><p>막대를 누르면 월별 출고 화면에서 그 달을 엽니다.</p><div id="sdTrend"></div></div>
-      <div class="panel"><h2>최근 문의</h2><p>문의 데이터가 아직 연결되지 않았습니다.</p><div class="tw"><table><thead><tr><th>접수일</th><th>고객</th><th>내용</th><th>상태</th></tr></thead><tbody><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr></tbody></table></div></div>
+      <div class="panel"><h2>최근 문의</h2><p>문의 데이터를 연결하면 최근 문의가 여기 보입니다.</p><div class="tw"><table class="sd-inq"><colgroup><col style="width:20%"><col style="width:20%"><col><col style="width:16%"></colgroup><thead><tr><th>접수일</th><th>고객</th><th>내용</th><th>상태</th></tr></thead><tbody><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr></tbody></table></div></div>
     </div>
   </div>
 </section>
@@ -594,12 +597,17 @@ function vbars(box, rows, key, tick, segs, active, click) {
     c.title = segs.map((s) => s.n + ' ' + fmt(r[s.k])).join(' · ');
     const st = el('div', 'stack'); st.style.height = (tot(r) / max * 85) + '%';
     segs.forEach((s, i) => { const v = Number(r[s.k]) || 0; if (v > 0) { const p = el('div'); p.style.height = (v / (tot(r) || 1) * 100) + '%'; p.style.background = s.c || COL[i]; st.appendChild(p); } });
-    c.append(el('div', 'vv', fmt(tot(r))), st, el('div', 'x', tick(r[key])));
+    const part = key === 'month' && r.month === curYm();
+    if (part) { c.classList.add('part'); c.title += ' · ' + upToText() + ' 집계'; }
+    c.append(el('div', 'vv', fmt(tot(r))), st, el('div', 'x', tick(r[key]) + (part ? '*' : '')));
     if (click) c.addEventListener('click', () => click(r));
     wrap.appendChild(c);
   });
-  box.replaceChildren(wrap);
+  const note = key === 'month' && rows.some((r) => r.month === curYm()) ? el('p', 'vnote', '* ' + ymText(curYm()) + '은 ' + upToText() + ' 집계라 다른 달보다 적게 보입니다.') : null;
+  box.replaceChildren(...(note ? [wrap, note] : [wrap]));
 }
+const curYm = () => String(D.meta.updated || '').slice(0, 7);
+const upToText = () => { const d = String(D.meta.updated || ''); return +d.slice(5, 7) + '/' + d.slice(8, 10) + '까지'; };
 function cbSplit(item) { const s = String(item).replace(/^크로스바\s*-?\s*/, '').trim(); const m = s.match(/^(.*?)\s*\((.*)\)\s*$/); return m ? { type: m[1] || '구형(단색)', color: m[2] } : { type: '기타', color: s || '기타' }; }
 function cbGroups(rows, key) { const m = new Map(); rows.forEach((r) => { const { type, color } = cbSplit(r.item); const g = m.get(type) || { type, v: 0, items: [] }; const v = Number(r[key]) || 0; g.v += v; g.items.push({ item: r.item, color, v }); m.set(type, g); }); return [...m.values()].map((g) => ({ ...g, items: g.items.sort((a, b) => b.v - a.v) })).sort((a, b) => b.v - a.v); }
 /* 다시 그릴 때 화면이 위로 튀지 않게: 스크롤 위치와 표 안쪽 스크롤을 그대로 둔다 */
