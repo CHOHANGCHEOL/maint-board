@@ -436,22 +436,18 @@ tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 .sd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sd-head h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
 .sd-asof { font-size: 13px; color: var(--muted); }
-.sd-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.sd-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .sd-cell { padding: 18px 22px 20px; border-left: 1px solid var(--line); min-width: 0; }
 .sd-cell:first-child { border-left: 0; }
 .sd-cell dt { font-size: 13px; font-weight: 600; color: var(--muted); }
 .sd-cell dd { margin: 6px 0 0; display: flex; align-items: baseline; gap: 4px; }
 .sd-num { font-size: 56px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .sd-unit { font-size: 16px; font-weight: 700; color: var(--muted); }
-.sd-cell.blank .sd-num { font-size: 28px; font-weight: 700; color: var(--muted); letter-spacing: -0.01em; line-height: 56px; }
 .sd-sub { margin-top: 8px; font-size: 12px; color: var(--muted); }
-.sd-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+.sd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .sd-box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0; }
 .sd-box h3 { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
 .sd-box > p { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
-.sd-inq { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
-.sd-inq th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--line); }
-.sd-inq td { padding: 12px 8px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .sd-cell.link { cursor: pointer; transition: background-color .15s; }
 .sd-cell.link:hover { background: var(--bg); }
 .sd-cell.link:focus-visible { outline: 2px solid var(--c0); outline-offset: -2px; }
@@ -474,13 +470,12 @@ tr.row-saved td { background: #E8F7F0; transition: background .6s; }
 .sdc-v .s, .sdc-x .s { display: none; }
 @media (max-width: 600px) { .sdc-v .f, .sdc-x .f { display: none; } .sdc-v .s, .sdc-x .s { display: inline; } .sdc-plot { gap: 3px; height: 200px; } .sdc-v { font-size: 10px; } .sdc-col.live .sdc-v { font-size: 11px; } .sdc-x { font-size: 10px; } }
 @media (prefers-reduced-motion: reduce) { .sd-cell.link, .sd-cell.link dt::after, .sdc-bar { transition: none; } }
-@media (max-width: 1000px) { .sd-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sd-cell:nth-child(3) { border-left: 0; } .sd-cell:nth-child(n+3) { border-top: 1px solid var(--line); } .sd-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .sd-strip { grid-template-columns: minmax(0, 1fr); } .sd-cell { border-left: 0; } .sd-cell + .sd-cell { border-top: 1px solid var(--line); } }
 @media (max-width: 600px) {
   .sd { flex-direction: column; gap: 16px; }
   .sd-rail { flex-direction: row; padding: 0 0 12px; margin: 0; border-right: 0; border-bottom: 1px solid var(--line); }
   .sd-go { flex: 1; width: auto; padding: 8px 2px; } .sd-go svg { display: none; } .sd-go span { font-size: 12px; }
-  .sd-cell { padding: 14px 16px 16px; } .sd-num { font-size: 40px; } .sd-cell.blank .sd-num { font-size: 22px; line-height: 40px; }
-}
+  .sd-cell { padding: 14px 16px 16px; } .sd-num { font-size: 40px; } }
 /* ── 부드러운 화면 전환·클릭 효과 ── */
 :root { --ease: cubic-bezier(.2,.75,.25,1); }
 @keyframes mbRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -596,7 +591,6 @@ tbody tr { animation: mbFade .3s ease both; }
     <dl class="sd-strip" id="sdStrip"></dl>
     <div class="sd-grid">
       <div class="sd-box"><h3>신차 출고 추이</h3><p>최근 12개월. 막대를 누르면 월별 출고 화면에서 그 달을 엽니다.</p><div class="sdc" id="sdTrend"></div></div>
-      <div class="sd-box"><h3>최근 문의</h3><p>문의 데이터를 연결하면 최근 문의가 여기 보입니다.</p><table class="sd-inq"><colgroup><col style="width:20%"><col style="width:20%"><col><col style="width:16%"></colgroup><thead><tr><th>접수일</th><th>고객</th><th>내용</th><th>상태</th></tr></thead><tbody><tr><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td><td>[빈칸]</td></tr></tbody></table></div>
     </div>
   </div>
 </section>
@@ -1244,8 +1238,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 function renderStaffDash() {
   const T = [...D.trend].sort((a, b) => a.month.localeCompare(b.month)), last = T[T.length - 1] || {};
   $('sdAsof').textContent = 'CMS ' + D.meta.updated + ' 기준';
-  const cells = [['7일 내 출고 예정', D.prep_list.length, '대', '오늘 포함 8일'], ['매물 미등록 반납', D.returns_unreg.length, '대', '재리스 매물 등록 전'], ['이번 달 신차 출고', last.total_cnt, '대', last.month === curYm() ? upToText() + ' 집계' : ymText(last.month || '')], ['신규 문의', null, '건', '문의 데이터 미연결']];
-  const go = ['prep', 'returns', 'monthly', ''];
+  const cells = [['7일 내 출고 예정', D.prep_list.length, '대', '오늘 포함 8일'], ['매물 미등록 반납', D.returns_unreg.length, '대', '재리스 매물 등록 전'], ['이번 달 신차 출고', last.total_cnt, '대', last.month === curYm() ? upToText() + ' 집계' : ymText(last.month || '')]];
+  const go = ['prep', 'returns', 'monthly'];
   $('sdStrip').replaceChildren(...cells.map(([l, v, u, sub], i) => { const c = el('div', 'sd-cell' + (v == null ? ' blank' : '') + (go[i] ? ' link' : '')); if (go[i]) { c.tabIndex = 0; c.setAttribute('role', 'link'); c.setAttribute('aria-label', l + ' ' + (v == null ? '' : v + u) + ', ' + sub + '. 화면 열기'); const open = () => { document.querySelector('.tab[data-t="' + go[i] + '"]').click(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; c.addEventListener('click', open); c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }); } const dd = el('dd'); dd.append(el('span', 'sd-num', v == null ? '[빈칸]' : fmt(v))); if (v != null) dd.append(el('span', 'sd-unit', u)); c.append(el('dt', '', l), dd, el('div', 'sd-sub', sub)); return c; }));
   sdChart($('sdTrend'), T);
 }
